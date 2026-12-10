@@ -106,7 +106,9 @@ cp "$BD/gme/libgme.a" "$OUT/lib/"; cp "$ZP/lib/libz.a" "$OUT/lib/"
 FORMATS="ay gbs gym hes kss nsf nsfe sap sp2 spc vgm vgz"
 declare -a JOBLIST=()
 for f in $FORMATS; do
-  [ -f "$ROOT/fuzz/fuzz_format.cc" ] && JOBLIST+=("fuzz_$f:fuzz_format.cc:-DFMT=$(echo $f | tr a-z A-Z)")
+  # Older revisions lack some formats (tag 0.6.5 has no SNES sp2 loader: gme_sp2_type was added before 0.6.6); skip those harnesses.
+  grep -q "gme_${f}_type" "$SRC/gme/gme.h" || { echo "[build] $REV has no gme_${f}_type: harness fuzz_$f skipped"; continue; }
+  JOBLIST+=("fuzz_$f:fuzz_format.cc:-DFMT=$(echo $f | tr a-z A-Z)")
 done
 for src in "$ROOT"/fuzz/fuzz_*.cc; do
   b=$(basename "$src" .cc); [ "$b" = fuzz_format ] && continue
