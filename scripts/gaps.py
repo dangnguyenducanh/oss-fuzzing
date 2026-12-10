@@ -2,6 +2,9 @@
 """Gap analysis (SPEC 5.6): which functions of the library did a stage not reach, and how much of each?
 
   python scripts/gaps.py STAGE [--rev head] [--top 15]
+  python scripts/gaps.py compare STAGE_A STAGE_B [--rev head] [--min-missing 40]
+      before/after per file (lines missing in A and in B, from results/coverage_by_file.csv) and the number of functions that A never called
+      and B did (from results/gaps_<STAGE>.csv): results/gaps_<A>_to_<B>.csv. This is the number every decision in docs/GAPS.md quotes.
 
 Reads data/cov_work/<STAGE>-<rev>/all.profdata (written by coverage.py stage) and the whole-archive cov binary, asks llvm-cov for the
 per-function export, and writes results/gaps_<STAGE>.csv: one row per function with at least one uncovered region (core + ext sources
@@ -14,6 +17,7 @@ import csv
 import json
 import os
 import subprocess
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 E = os.path.expanduser(os.environ.get("E", "~/miniconda3/envs/swecy"))
@@ -41,7 +45,54 @@ def uncovered_functions(export, src_prefix):
     return out
 
 
+def compare_files(rows_a, rows_b, min_missing=40):
+    """[(file, total, missing_a, missing_b)] for files with at least min_missing lines missing in A, most missing first. rows_*: dicts of
+    coverage_by_file.csv rows of one stage and revision."""
+    out = []
+    for f, a in rows_a.items():
+        b = rows_b.get(f)
+        if b is None:
+            continue
+        ma, mb = int(a["lines_total"]) - int(a["lines_cov"]), int(b["lines_total"]) - int(b["lines_cov"])
+        if ma >= min_missing:
+            out.append((f, int(a["lines_total"]), ma, mb))
+    return sorted(out, key=lambda r: -r[2])
+
+
+def newly_called(gaps_a, gaps_b):
+    """Functions that stage A never called (called == 0 in its gap list) and that are called or fully covered in B (absent from B's gap list or called)."""
+    never_a = {(r["file"], r["function"]) for r in gaps_a if r["called"] == "0"}
+    still_b = {(r["file"], r["function"]) for r in gaps_b if r["called"] == "0"}
+    return sorted(never_a - still_b), len(never_a), len(still_b)
+
+
+def compare(a_stage, b_stage, rev, min_missing):
+    rows = {}
+    for st in (a_stage, b_stage):
+        rows[st] = {r["file"]: r for r in csv.DictReader(open(os.path.join(ROOT, "results", "coverage_by_file.csv"))) if r["stage"] == st and r["rev"] == rev}
+    files = compare_files(rows[a_stage], rows[b_stage], min_missing)
+    path = os.path.join(ROOT, "results", f"gaps_{a_stage}_to_{b_stage}.csv")
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["file", "lines_total", f"missing_{a_stage}", f"missing_{b_stage}", "lines_gained"])
+        for fn, tot, ma, mb in files:
+            w.writerow([fn, tot, ma, mb, ma - mb])
+    ga = list(csv.DictReader(open(os.path.join(ROOT, "results", f"gaps_{a_stage}.csv"))))
+    gb = list(csv.DictReader(open(os.path.join(ROOT, "results", f"gaps_{b_stage}.csv"))))
+    newly, na, nb = newly_called(ga, gb)
+    print(f"{len(files)} files with >= {min_missing} lines missing in {a_stage} -> {path}")
+    print(f"functions never called in {a_stage}: {na}; still never called in {b_stage}: {nb}; newly called: {len(newly)}")
+    for fn, tot, ma, mb in files[:12]:
+        print(f"  {fn}: missing {ma} -> {mb} (of {tot})")
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "compare":
+        ap = argparse.ArgumentParser()
+        ap.add_argument("cmd"); ap.add_argument("a"); ap.add_argument("b")
+        ap.add_argument("--rev", default="head"); ap.add_argument("--min-missing", type=int, default=40)
+        x = ap.parse_args()
+        return compare(x.a, x.b, x.rev, x.min_missing)
     ap = argparse.ArgumentParser()
     ap.add_argument("stage")
     ap.add_argument("--rev", default="head")

@@ -247,8 +247,8 @@ GROUP_SEEN = set()
 
 def cmd_round(a):
     """results/<round>_harness.csv: one row per harness of round r1 or r2 (CPU, execs, exec per CPU-s, final edge count).
-    A round-2 harness may have been run in two parts (job names r2-... and r2b-...: the control job was stopped once to fix the harness's
-    cost accounting and continued on the same corpus); CPU and execs are summed, the edge count is the last part's."""
+    A round-2 harness may have been run in two parts (job names r2-..., r2b-... and r2c-...: the control job was stopped once to fix the harness's
+    cost accounting and continued on the same corpus; r2c continues five harnesses on the build with all private patches); CPU and execs are summed, the edge count is the last part's."""
     import yaml
     # No per-harness counts of artifacts, crash states or slow units here: that would name the component of an unfixed bug. Class counts are
     # in results/triage_<round>.csv (by class and arm only); per-harness numbers stay in private/triage/<round>.
@@ -257,7 +257,7 @@ def cmd_round(a):
     hy = yaml.safe_load(open(os.path.join(ROOT, "scripts", "jobs", "harnesses.yaml")))
     parts = {}
     for job, r in sorted(ledger.items()):
-        if job.startswith(rnd + "-") or job.startswith(rnd + "b-"):
+        if job.startswith((rnd + "-", rnd + "b-", rnd + "c-")):
             parts.setdefault(r["harness"], []).append((job, r))
     out = []
     for h, js in sorted(parts.items()):

@@ -1,0 +1,18 @@
+harness,seeds,dict,cpu_h,execs,exec_per_cpu_s,edges_final,load1_at_start,parts
+fuzz_ay,seeds/ay,dict/ay.dict,0.4,3171618,2201.2,1413,62.36,1
+fuzz_control,seeds/control,none,1.5,99741,18.5,2766,32.14,2
+fuzz_file,seeds/file,none,1.234,502718,113.2,5473,32.14,2
+fuzz_gbs,seeds/gbs,dict/gbs.dict,0.3,405730,375.5,1194,27.67,1
+fuzz_gym,seeds/gym,dict/gym.dict,0.3,23876,22.1,764,41.49,1
+fuzz_hes,seeds/hes,dict/hes.dict,0.4,290544,201.7,1042,69.79,1
+fuzz_kss,seeds/kss,dict/kss.dict,0.3,399655,369.8,1533,37.35,1
+fuzz_m3u,seeds/m3u,dict/m3u.dict,0.6,6779446,3138.5,1101,63.08,1
+fuzz_nsf,seeds/nsf,dict/nsf.dict,0.6,209798,97.1,1456,32.14,1
+fuzz_nsfe,seeds/nsfe,dict/nsfe.dict,0.6,948980,439.3,1749,26.43,1
+fuzz_open_any,seeds/nsf/upstream_test.bin seeds/vgz/upstream_test.bin,none,1.317,450421,95.0,5598,32.14,2
+fuzz_reader,seeds/reader,none,1.234,1051404,236.7,5301,32.14,2
+fuzz_sap,seeds/sap,dict/sap.dict,0.3,176184,163.1,840,43.04,1
+fuzz_sp2,seeds/sp2,dict/sp2.dict,0.3,1333884,1234.1,1028,61.61,1
+fuzz_spc,seeds/spc,dict/spc.dict,0.3,1115643,1032.6,898,48.92,1
+fuzz_tracks,seeds/tracks,none,1.267,62005,13.6,1640,54.36,2
+fuzz_vgm,seeds/vgm,dict/vgm.dict,1.017,32829,9.0,1050,45.25,2

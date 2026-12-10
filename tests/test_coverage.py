@@ -79,3 +79,21 @@ def test_replay_dir_drops_the_input_that_crashes_and_leaves_the_corpus_alone(tmp
     assert n == 1
     assert sorted(os.listdir(work / "in")) == ["a", "c"]
     assert sorted(os.listdir(corpus)) == ["a", "b", "c"]
+
+
+def test_replay_dir_finds_a_file_that_kills_the_harness_without_a_crash_artifact(tmp_path):
+    """A harness that aborts (heap corruption in the sanitizer-free cov build) leaves no crash-* file; the replay must find the culprit by
+    running files one at a time, drop it, and still replay the others."""
+    import os
+    import coverage
+    fake = tmp_path / "fake_harness.sh"
+    fake.write_text("#!/bin/sh\nfor last; do :; done\nif [ -d \"$last\" ]; then grep -lq BAD \"$last\"/* 2>/dev/null && kill -ABRT $$; exit 0; fi\n"
+                    "grep -q BAD \"$last\" && kill -ABRT $$\nexit 0\n")
+    fake.chmod(0o755)
+    cdir, work = tmp_path / "corpus", tmp_path / "work"
+    cdir.mkdir(); work.mkdir()
+    for name, body in (("a", "ok"), ("b", "ok BAD"), ("c", "fine")):
+        (cdir / name).write_text(body)
+    n = coverage.replay_dir(str(fake), 100, str(cdir), str(work / "view"), str(work), dict(os.environ))
+    assert n == 1 and sorted(os.listdir(work / "view")) == ["a", "c"]
+    assert sorted(os.listdir(cdir)) == ["a", "b", "c"]           # the real corpus is never touched

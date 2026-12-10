@@ -174,6 +174,24 @@ def baseline(rev):
     return rows
 
 
+def drop_crashing_files(binp, ml, view, work, env):
+    """Run the harness once per file of view (-runs=1, 20 s limit; a hung crash handler counts as a failure) and unlink every file that makes it exit with an error or hang. Returns the count."""
+    dropped = 0
+    for f in sorted(os.listdir(view)):
+        path = os.path.join(view, f)
+        try:
+            rc = subprocess.run([binp, "-runs=1", f"-max_len={ml}", "-timeout=60", f"-artifact_prefix={work}/single-", path], env=env,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=work, timeout=20).returncode
+        except subprocess.TimeoutExpired:
+            rc = -1
+        if rc != 0:
+            os.unlink(path)
+            dropped += 1
+    for b in glob.glob(os.path.join(work, "single-*")):
+        os.unlink(b)
+    return dropped
+
+
 def replay_dir(binp, ml, cdir, view, work, env):
     """Run the cov harness once over every file of cdir; returns how many files had to be dropped because they crashed it.
     The cov build has no sanitizer, so a corpus file that only misbehaves under ASan's allocator layout (an uninitialised read, say)
@@ -185,13 +203,22 @@ def replay_dir(binp, ml, cdir, view, work, env):
     excluded = 0
     while True:
         # -runs=0 with a corpus dir: libFuzzer executes every file once and exits. -timeout is generous: no sanitizers here.
-        r = subprocess.run([binp, "-runs=0", f"-max_len={ml}", "-timeout=60", f"-artifact_prefix={work}/", view], env=env,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=work)
-        if r.returncode == 0:
+        try:
+            rc = subprocess.run([binp, "-runs=0", f"-max_len={ml}", "-timeout=60", f"-artifact_prefix={work}/", view], env=env,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=work, timeout=1200).returncode
+        except subprocess.TimeoutExpired:       # libFuzzer's own crash handler can hang when the heap is corrupted
+            rc = -1
+        if rc == 0:
             return excluded
         bad = [b for pre in ("crash-", "timeout-", "oom-") for b in glob.glob(os.path.join(work, pre + "*"))]
         if not bad:
-            raise subprocess.CalledProcessError(r.returncode, binp)
+            # No artifact: the process died (abort in the allocator, a hung crash handler) before libFuzzer could save the input, which
+            # happens when a file corrupts the heap of this sanitizer-free build. Find the files by running them one at a time.
+            n = drop_crashing_files(binp, ml, view, work, env)
+            if n == 0:
+                raise subprocess.CalledProcessError(rc, binp)
+            excluded += n
+            continue
         for b in bad:
             sha = os.path.basename(b).split("-", 1)[1]
             for f in os.listdir(view):
