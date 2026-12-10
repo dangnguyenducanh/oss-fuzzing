@@ -281,6 +281,7 @@ re-verified what the milestones need (regression run, novelty check against fres
 54. **Not counted although they crash a release build:** one UB-class crash (SIGFPE) and one hang. Both have a draft report for the owner's information (RC-004, RC-005) but stay out of K and out of the public "memory-safety" count.
 55. **Two bugs upstream has already published are "already public", not "found"**, although the advisory lists 0.6.6 as patched and both still reproduce on the 0.6.6 tag and on head: they are not new, and I say so in the drafts' novelty section instead of presenting them as mine.
 56. **The public findings text** (the section below) holds only counts and classes. API names, file names and format names of unfixed bugs are in `private/` only.
+57. **Local history rewritten a second time (nothing was pushed).** Two committed lines named the trigger of private findings (a comment in `scripts/gen_jobs.py` and one sentence of the step 2 notes). They were replaced with generic wording in every commit with `git filter-branch`; the commit hashes from step 2 on changed (see the commit list in the step report).
 
 ### Problems and dead ends (also for the README "What didn't work")
 - **First leak pass: an endless restart loop.** libFuzzer reports a leak found at exit as a crash with an empty artifact; my script looked for the corpus file to drop, found none, and restarted the replay without end (five processes, about 9 minutes, estimated 0.75 CPU-h in the ledger as `leakpass-discarded`).
