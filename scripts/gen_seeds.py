@@ -390,6 +390,23 @@ def vgz(data: bytes) -> bytes:
     return gzip.compress(data, compresslevel=9, mtime=0)
 
 
+# ---------------------------------------------------------------- M3U playlists (gme/M3u_Playlist.cpp)
+def m3u_tags() -> bytes:
+    """Every comment form the parser knows ("# Field: text", "# @FIELD text" and a continuation line) plus one entry."""
+    lines = ["# Game: Seed Game", "# Composer: Seed Composer", "# Artist: Seed Artist", "# Copyright: 1990",
+             "# Engineer: E", "# Ripping: R", "# Tagging: T", "# @DATE 1990", "# @SEQUENCER S", "# second line of a value",
+             "", "seed.nsf::NSF,$01,First,1:30,0:10-,0:05,2"]
+    return ("\n".join(lines) + "\n").encode()
+
+
+def m3u_playlist() -> bytes:
+    """Entries with all eight fields, hex and decimal tracks, escaped commas, a ::TYPE suffix, CR LF line ends."""
+    lines = ["# @TITLE Seed", "seed.nsf::NSF,1,First song,1:30,0:10-,0:05,2",
+             "seed.nsf::NSF,$02,Second\\, song,1:30.500,-,5,3", "seed.nsf,3,Third,2:00,,,",
+             "other.spc,,,0:20", "# @ARTIST A"]
+    return ("\r\n".join(lines) + "\r\n").encode()
+
+
 # ---------------------------------------------------------------- main
 def build_all(src_gme: str):
     """Returns {relative path: bytes}."""
@@ -422,6 +439,7 @@ def build_all(src_gme: str):
     s["vgm/loop.bin"] = vgm_loop()
     s["vgz/psg.bin"] = vgz(vgm_psg())
     s["vgz/genesis.bin"] = vgz(vgm_genesis())
+    s["m3u/tags.bin"], s["m3u/playlist.bin"] = m3u_tags(), m3u_playlist()
     # upstream sample files, copied from the pinned checkout (LGPL, shipped with the library)
     for name, rel in (("nsf/upstream_test.bin", "test.nsf"), ("vgz/upstream_test.bin", "test.vgz"),
                       ("m3u/upstream_test.bin", "test.m3u")):

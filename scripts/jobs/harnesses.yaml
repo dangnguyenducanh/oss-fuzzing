@@ -16,3 +16,5 @@ fuzz_vgm:   {max_len: 32768,  dict: dict/vgm.dict,  seeds: [seeds/vgm]}
 fuzz_vgz:   {max_len: 40000,  dict: dict/vgz.dict,  seeds: [seeds/vgz]}
 # Arm U of the ablation: what upstream ships and no dictionary. Seeds are listed per-arm in the job file.
 fuzz_open_any: {max_len: 70000, dict: null, seeds: [seeds/nsf/upstream_test.bin, seeds/vgz/upstream_test.bin]}
+# Round 1 addition on HEAD (SPEC 14, step 2): the M3U playlist parser, input is the playlist text only.
+fuzz_m3u:   {max_len: 4096,   dict: dict/m3u.dict,  seeds: [seeds/m3u]}

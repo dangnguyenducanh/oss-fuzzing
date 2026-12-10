@@ -29,3 +29,38 @@ def test_parse_time_and_execs():
     assert rq.parse_time_line(text) == (22.06, 19.14, 0.66)
     assert rq.parse_execs(text) == 3202
     assert rq.parse_time_line("no time here") is None
+
+
+def test_parse_stat_handles_odd_command_names():
+    # comm may hold spaces and ')': the fields must be taken after the LAST ')'
+    line = "123 (fuzz (x) y) S 1 77 77 0 -1 4194560 100 0 0 0 250 50 30 20 20 0 1 0 1000 1 2 3 4"
+    assert rq.parse_stat(line) == (77, 300, 50)
+
+
+def test_group_cpu_counts_a_busy_process_and_its_waited_children(tmp_path):
+    """A real process group: a parent that burns CPU and waits for a child that burns CPU. group_cpu_s must see both."""
+    import os, signal, subprocess, sys, time
+    script = tmp_path / "burn.py"
+    script.write_text(
+        "import subprocess, sys, time\n"
+        "def burn(s):\n"
+        "    t = time.process_time()\n"
+        "    while time.process_time() - t < s: pass\n"
+        "if len(sys.argv) > 1:\n"
+        "    burn(0.6); sys.exit(0)\n"
+        "subprocess.run([sys.executable, __file__, 'child'])\n"
+        "burn(0.6)\n"
+        "time.sleep(60)\n")
+    p = subprocess.Popen([sys.executable, str(script)], start_new_session=True)
+    try:
+        time.sleep(3)                                      # the child is finished and waited for, the parent is idle
+        cpu = rq.group_cpu_s(p.pid)
+        assert 1.0 <= cpu <= 2.6, cpu                     # about 0.6 + 0.6 plus interpreter start-up
+    finally:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+
+
+def test_cpu_budget_is_what_a_job_reserves():
+    assert rq.job_cpu_budget_h({"budget_s": 9999, "cpu_s": 3600}) == 1.0
+    assert rq.job_cpu_budget_h({"budget_s": 1800}) == 0.5

@@ -12,7 +12,10 @@ A job file is a YAML list of mappings:
   rev: head                    (default) or 0.6.5 ...; build dir is data/build/<rev>/<flavour>
   flavour: fuzz                (default) or fuzz-nocmp (library without trace-cmp, throughput experiment)
   arm / rep: labels for the analysis; rep is also the libFuzzer -seed
-  budget_s: wall-clock budget; the job is killed at budget_s + 60
+  cpu_s: CPU budget (user+sys of the whole job, all fork-mode children). The runner sends SIGINT when it is reached, so
+         every arm of an experiment gets the same CPU even when another user's process shares the core.
+  budget_s: wall-clock limit (libFuzzer -max_total_time). Without cpu_s it is the budget; with cpu_s it is only a safety limit.
+         The job is killed at budget_s + 60.
   seeds / dict / max_len: default from scripts/jobs/harnesses.yaml
   corpus: output corpus dir (default data/corpora/<arm>/<rep>/<harness>)
   extra: list of extra libFuzzer flags
@@ -39,8 +42,10 @@ CORES = [8, 9, 10, 11, 12]           # the project's own cores; nothing else may
 CAP_H = 38.0                          # versions.env CPU_HARD_CAP_H (brief limit 40)
 RATIO_OK = (0.8, 1.05)
 
+# symbolize=0: fork mode restarts a child after every finding; symbolizing each report costs more than the run itself on a harness
+# that crashes a lot (measured: 8 of 20 CPU-s were sys time on fuzz_gym at 0.6.5). triage.py replays each artifact with symbolize=1.
 ENV = {
-    "ASAN_OPTIONS": "detect_leaks=0:allocator_may_return_null=1:malloc_context_size=30:detect_stack_use_after_return=1:symbolize=1",
+    "ASAN_OPTIONS": "detect_leaks=0:allocator_may_return_null=1:malloc_context_size=30:detect_stack_use_after_return=1:symbolize=0",
     "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1",
     "CUDA_VISIBLE_DEVICES": "",
 }
@@ -95,6 +100,37 @@ def parse_execs(text):
     return int(n[-1]) if n else 0
 
 
+def parse_stat(text):
+    """/proc/<pid>/stat -> (pgrp, own CPU ticks, ticks of waited-for children). The command name may contain spaces and
+    brackets, so split after the last ')'."""
+    rest = text[text.rindex(")") + 2:].split()
+    pgrp, ut, st, cut, cst = int(rest[2]), int(rest[11]), int(rest[12]), int(rest[13]), int(rest[14])
+    return pgrp, ut + st, cut + cst
+
+
+def group_cpu_s(pgid):
+    """CPU seconds (user+sys) used so far by every process of a process group, including children they already waited for.
+    In fork mode the driver waits for each child, so finished children are in the driver's cutime; the live child counts itself.
+    A live process never double counts a live child (cutime only holds children that were waited for)."""
+    tck = os.sysconf("SC_CLK_TCK")
+    total = 0
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            pg, own, kids = parse_stat(open(f"/proc/{d}/stat").read())
+        except (OSError, ValueError, IndexError):
+            continue                      # the process ended while we looked
+        if pg == pgid:
+            total += own + kids
+    return total / tck
+
+
+def job_cpu_budget_h(job):
+    """What a job reserves against the cap: its CPU budget if it has one, else its wall budget (one pinned core)."""
+    return float(job.get("cpu_s", job["budget_s"])) / 3600.0
+
+
 def build_cmd(job, core, harnesses):
     h = harnesses[job["harness"]]
     rev = job.get("rev", "head")
@@ -134,7 +170,7 @@ def run(jobs_file):
     versions = load_versions()
     cap = float(versions.get("CPU_HARD_CAP_H", CAP_H))
     pending = list(jobs)
-    running = {}     # core -> (proc, job, t0, reserved_h, logfile)
+    running = {}     # core -> state of the job on that core (process, job, start time, reserved CPU-h, ...)
     os.makedirs(os.path.join(ROOT, "logs", "jobs"), exist_ok=True)
     os.makedirs(os.path.join(ROOT, "data", "tmp"), exist_ok=True)
     while pending or running:
@@ -142,8 +178,8 @@ def run(jobs_file):
             if core in running or not pending:
                 continue
             job = pending[0]
-            reserved = sum(r[3] for r in running.values())
-            if not can_start(ledger_total(), reserved, job["budget_s"], cap):
+            reserved = sum(r["res"] for r in running.values())
+            if not can_start(ledger_total(), reserved, job_cpu_budget_h(job) * 3600, cap):
                 print(f"REFUSED {job['name']}: ledger {ledger_total():.2f} h + reserved {reserved:.2f} h + budget would pass the {cap} h cap", flush=True)
                 pending.pop(0)
                 continue
@@ -158,11 +194,25 @@ def run(jobs_file):
             load1 = open("/proc/loadavg").read().split()[0]
             f = open(logf, "w")
             p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, env=env, cwd=ROOT, start_new_session=True)
-            running[core] = (p, job, time.time(), job["budget_s"] / 3600.0, logf, load1, time.strftime("%Y-%m-%dT%H:%M:%S"))
+            running[core] = dict(p=p, job=job, t0=time.time(), res=job_cpu_budget_h(job), logf=logf, load1=load1,
+                                 start=time.strftime("%Y-%m-%dT%H:%M:%S"), stopped=False, last_tl=0.0,
+                                 timeline=os.path.join(ROOT, "logs", "jobs", job["name"] + ".cpu"))
             print(f"START {job['name']} on core {core} (load {load1})", flush=True)
         time.sleep(1)
-        for core, (p, job, t0, res, logf, load1, start) in list(running.items()):
-            over = time.time() - t0 > job["budget_s"] + 60
+        for core, st in list(running.items()):
+            p, job, t0, logf, load1, start = st["p"], st["job"], st["t0"], st["logf"], st["load1"], st["start"]
+            if p.poll() is None and "cpu_s" in job:
+                cpu = group_cpu_s(p.pid)
+                if time.time() - st["last_tl"] >= 10:      # timeline (wall, cpu) for snapshots at fractions of the CPU budget
+                    st["last_tl"] = time.time()
+                    with open(st["timeline"], "a") as tl:
+                        tl.write(f"{time.time() - t0:.1f} {cpu:.2f}\n")
+                if cpu >= job["cpu_s"] and not st["stopped"]:
+                    st["stopped"], st["stop_t"] = True, time.time()   # libFuzzer fork mode exits cleanly on SIGINT (exit 72); GNU time ignores it
+                    os.killpg(p.pid, signal.SIGINT)
+                    with open(st["timeline"], "a") as tl:
+                        tl.write(f"{time.time() - t0:.1f} {cpu:.2f} stop\n")
+            over = time.time() - t0 > job["budget_s"] + 60 or (st["stopped"] and time.time() - st["stop_t"] > 90)
             if p.poll() is None and over:
                 os.killpg(p.pid, signal.SIGKILL)
                 p.wait()
@@ -176,7 +226,7 @@ def run(jobs_file):
             # inflated while (user+sys) is still the CPU actually consumed. ratio > 1.05 would mean the accounting is wrong.
             note = "" if ok else (f"core shared with other load (cpu/wall {r:.2f})" if r < RATIO_OK[0] else f"ACCOUNTING SUSPECT cpu/wall {r:.2f}")
             if over:
-                note += " killed after budget+60s"
+                note += " killed (wall limit, or 90 s after the CPU-budget SIGINT)"
             row = dict(job=job["name"], harness=job["harness"], arm=job.get("arm", ""), rep=job.get("rep", 1), start=start,
                        wall_s=f"{wall:.2f}", user_s=f"{user:.2f}", sys_s=f"{sys_:.2f}", cpu_h=f"{(user + sys_) / 3600:.5f}",
                        execs=parse_execs(text), load1=load1, exit=p.returncode, ratio=f"{r:.2f}", note=note.strip())

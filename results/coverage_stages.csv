@@ -1,4 +1,4 @@
 stage,rev,corpus,harnesses,cpu_h,core_lines_cov,core_lines_total,core_line_pct,core_funcs_cov,core_funcs_total,core_func_pct,core_regions_cov,core_regions_total,core_region_pct,coreext_lines_cov,coreext_lines_total,coreext_line_pct,files_in_denominator
-Y_ctest,head,"ctest only (sanity_test_NSF + checksum, ctest passed)",upstream demos,0,2002,19713,10.16,215,1113,19.32,1276,19040,6.7,2002,20687,9.68,106
-Y_all,head,ctest + demo_mem(test.vgz) + demo_multi(test.nsf),upstream demos,0,3823,19713,19.39,340,1113,30.55,2240,19040,11.76,3823,20687,18.48,106
-S0,head,seeds,12,0,9352,19713,47.44,779,1113,69.99,5740,19040,30.15,9937,20687,48.03,106
+Y_ctest,head,"ctest only (sanity_test_NSF + checksum, ctest passed)",upstream demos,0,1984,19579,10.13,214,1111,19.26,1192,17887,6.66,1984,20553,9.65,106
+Y_all,head,ctest + demo_mem(test.vgz) + demo_multi(test.nsf),upstream demos,0,3802,19579,19.42,340,1111,30.6,2124,17887,11.87,3802,20553,18.5,106
+S0,head,seeds,13,,9716,19579,49.62,806,1111,72.55,5738,17887,32.08,10301,20553,50.12,106
