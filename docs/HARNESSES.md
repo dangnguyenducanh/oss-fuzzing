@@ -1,0 +1,66 @@
+# Harnesses
+
+All harnesses call only the public C API in `gme/gme.h` and live in `fuzz/`. Shared code is `fuzz/common.h`;
+`fuzz/fuzz_format.cc` is compiled once per file type (`-DFMT=NSF` and so on). Round 1 has 13 targets. The four
+API-level targets (`fuzz_m3u`, `fuzz_tracks`, `fuzz_reader`, `fuzz_control`) are added in round 2.
+
+## Rules every harness follows
+
+- **Exact-size copy.** The input is copied into a `malloc(n)` block. libFuzzer's own buffer is larger than the input, so a
+  read just past the end of the file data would stay inside it and ASan would not report it.
+- **Free after delete.** The buffer is freed after `gme_delete`. `gme_load_data` is documented to copy its input, so a
+  library that kept a pointer would be caught.
+- **No state between runs.** The emulator is created and deleted for every input.
+- **Preconditions from `gme.h`** (breaking one is my bug, not the library's):
+  `gme_play` produces `count` 16-bit samples of stereo output (`count` is even, `out` holds `count` shorts);
+  `gme_start_track` takes an index in `[0, gme_track_count)`; `gme_track_info` output is freed with `gme_free_info`;
+  `gme_identify_header` needs 4 readable bytes.
+- **Two passes.** Info pass (`gme_info_only`, up to 16 `gme_track_info` calls), then a playback pass: `gme_ignore_silence(1)`,
+  `gme_start_track` on track 0 and on the last track, then 3 calls of `gme_play(2048 samples)` per track (about 23 ms of audio
+  each at 44.1 kHz). Bugs that need seconds of emulated time are out of reach for these harnesses (see Limits in the README).
+  `FUZZ_PLAY_CALLS` in the environment changes the 3 without a rebuild.
+
+## Format harnesses (`fuzz_ay fuzz_gbs fuzz_gym fuzz_hes fuzz_kss fuzz_nsf fuzz_nsfe fuzz_sap fuzz_sp2 fuzz_spc fuzz_vgm fuzz_vgz`)
+
+Each loader starts with a tag check, and a mutator breaks a tag within a few steps, so the harness rewrites the tag
+bytes before loading and the mutations go to the inner structure. The bytes rewritten are exactly what the loader checks:
+
+| Harness | Rewritten bytes | Why that many |
+|---|---|---|
+| `fuzz_nsf` | `NESM\x1A` | the loader compares 5 bytes |
+| `fuzz_nsfe` | `NSFE` | 4 bytes, then chunks `INFO ... DATA ... NEND` |
+| `fuzz_gbs` | `GBS` | the loader compares 3 bytes; byte 3 is the version field and stays mutable |
+| `fuzz_ay` | `ZXAYEMUL` | 8 bytes |
+| `fuzz_hes` | `HESM` | 4 bytes |
+| `fuzz_kss` | `KS` plus `SX` or `CC` | two tags are accepted (`KSSX`, `KSCC`); the harness keeps the arm the mutator chose |
+| `fuzz_sap` | `SAP\r\n` | 5 bytes, then a text header |
+| `fuzz_gym` | `GYMX`, only if the first byte is above 3 | a first byte of 0..3 selects the header-less GYM stream, which the loader also accepts |
+| `fuzz_spc` | the 27-byte `SNES-SPC700 Sound File Data` | |
+| `fuzz_sp2` | `KSPC\x1A\x01` | the loader also checks the end-of-text byte and major version 1 |
+| `fuzz_vgm` | `Vgm ` | |
+| `fuzz_vgz` | `\x1F\x8B` | only the gzip magic; the rest of the gzip container is mutated raw, so this harness mostly tests zlib handling plus the inflated-size limits |
+
+**`fuzz_vgm` also clamps the YM2612 clock** (le32 at offset 0x2C, bit 30 is the dual-chip flag) to 16 MHz, twice the real
+7.67 MHz. libgme resamples the FM output by clock/144 against the 44.1 kHz output, so a mutated field of 1.95 GHz made the first
+`gme_play` of a 353-byte file take 4.5 s under ASan. Before the clamp the harness ran at 3.7 execs per CPU-second; after it, 19.0
+(`results/harness_speed_all_runs.csv`, runs `speed2-` and `speed3-`, host load 37-55). The cost: nothing that depends on an extreme
+FM clock is reachable through `fuzz_vgm`. `FUZZ_NO_CLAMP=1` turns the clamp off when an input has to be replayed as stored.
+`fuzz_vgz` cannot do this (the field is inside the compressed stream) and stays slow: 13.8 execs per CPU-second.
+
+The cost of the tag fix-up: bytes 0..len-1 of a stored corpus file are meaningless, and the dispatch in `gme_open_data` is
+not tested here. `fuzz_open_any` covers that.
+
+## `fuzz_open_any`
+
+The obvious single harness: `gme_identify_header` (4 bytes, if the input has them) then `gme_open_data` for the info pass
+and for the playback pass, no tag fix-up. It is kept as arm "U" of the ablation, the baseline the format harnesses must beat.
+
+## Seeds and dictionaries
+
+`scripts/gen_seeds.py` builds 2-4 valid, playable files per type from the header structs in `gme/*_Emu.h` at the pinned
+commit. Each carries a few opcodes of the emulated CPU that write to the sound chip and return. The upstream sample files
+`test.nsf`, `test.vgz`, `test.m3u` are copied in. `dict/*.dict` has the tags, chunk ids, header keywords and boundary values.
+`tests/test_seeds.py` loads every seed under ASan+UBSan and plays about a second of it.
+
+One seed I wanted and could not use: a VGM file with a YM2413 (FM) chip. The default CMake build compiles the stub
+`gme/Ym2413_Emu.cpp`, which answers "YM2413 FM sound isn't supported", so such a file never loads in the shipped configuration.
