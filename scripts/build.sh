@@ -157,6 +157,9 @@ if [ "$FLAVOUR" = fuzz ]; then   # long-play replay (fuzz/longplay.cc): same san
   "$CXX" -std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -I"$SRC" -I"$ROOT/fuzz" \
     "$ROOT/fuzz/longplay.cc" $LINK -o "$OUT/bin/longplay"
 fi
+if [ "$FLAVOUR" = plain ]; then  # long-play replay at native speed: tells a slow input (finishes) from a hang when the sanitizer build hits its time limit (SPEC 5.7 step 7)
+  "$CXX" -std=c++17 -O2 -g -DNDEBUG -I"$SRC" -I"$ROOT/fuzz" "$ROOT/fuzz/longplay.cc" "$OUT/lib/libgme.a" "$OUT/lib/libz.a" -o "$OUT/bin/longplay"
+fi
 if [ "$FLAVOUR" = fuzz ]; then   # seed validator (ASan+UBSan, no libFuzzer): used by tests/test_seeds.py
   "$CXX" -std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -I"$SRC" \
     "$ROOT/fuzz/seed_check.cc" $LINK -o "$OUT/bin/seed_check"

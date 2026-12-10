@@ -46,6 +46,12 @@ def replay(h, corpus, core, rev, hy, work):
         p = subprocess.run(["taskset", "-c", str(core), triage.binary(rev, h), "-runs=0", f"-max_len={hy[h]['max_len']}", "-timeout=60",
                             "-rss_limit_mb=2048", f"-artifact_prefix={work}/{h}-", view], capture_output=True, text=True, errors="replace", env=env, cwd=work)
         bad = [b for pre in ("crash-", "timeout-", "oom-") for b in glob.glob(os.path.join(work, f"{h}-{pre}*"))]
+        if re.search(r"ERROR: (?:Leak)Sanitizer", p.stderr):
+            # libFuzzer turns a leak found at exit into a "crash" (exit 1) and saves the EMPTY unit as the artifact; no corpus file is to blame, so
+            # looking for the file to drop would restart the replay for ever (the first version of this loop did, 20 minutes of CPU for nothing).
+            for b in bad:
+                os.unlink(b)
+            bad = []
         if p.returncode in (0, 23) or not bad:
             return dict(harness=h, files=len(os.listdir(view)), dropped=dropped, rc=p.returncode, leak=leak_summary(p.stderr), text=p.stderr)
         for b in bad:

@@ -45,3 +45,37 @@ def test_union_hardlinks_each_content_once(tmp_path, monkeypatch):
     out = tmp_path / "data" / "union" / "t" / "fuzz_x"
     assert sorted(os.listdir(out)) == ["f1", "f2", "f3"]
     assert os.stat(out / "f1").st_nlink == 2                # a hard link, not a copy
+
+
+def test_gap_comparison_reports_missing_lines_before_and_after_and_newly_called_functions():
+    import gaps
+    a = {"gme/X.cpp": {"lines_cov": "10", "lines_total": "100"}, "gme/Y.cpp": {"lines_cov": "95", "lines_total": "100"}}
+    b = {"gme/X.cpp": {"lines_cov": "60", "lines_total": "100"}, "gme/Y.cpp": {"lines_cov": "99", "lines_total": "100"}}
+    assert gaps.compare_files(a, b, min_missing=40) == [("gme/X.cpp", 100, 90, 40)]        # Y.cpp had only 5 missing: not listed
+    ga = [dict(file="gme/X.cpp", function="f", called="0"), dict(file="gme/X.cpp", function="g", called="0"), dict(file="gme/X.cpp", function="h", called="1")]
+    gb = [dict(file="gme/X.cpp", function="g", called="0"), dict(file="gme/X.cpp", function="h", called="1")]
+    newly, n_a, n_b = gaps.newly_called(ga, gb)
+    assert newly == [("gme/X.cpp", "f")] and (n_a, n_b) == (2, 1)       # f is gone from the list (called and fully covered), g is still never called
+
+
+def test_leak_at_exit_is_a_result_not_a_corpus_file_to_drop(tmp_path, monkeypatch):
+    """libFuzzer reports a leak found at exit as a crash (exit 1) with an artifact for the EMPTY unit. replay() must return the leak and finish
+    after ONE run; an earlier version looked for the file that 'caused' it, found none and restarted for ever."""
+    import subprocess
+    fake = tmp_path / "fuzz_x"
+    runs = tmp_path / "runs"
+    fake.write_text("#!/bin/sh\necho x >> %s\n"
+                    "for a; do case $a in -artifact_prefix=*) p=${a#-artifact_prefix=};; esac; done\n"
+                    "echo 'ERROR: LeakSanitizer: detected memory leaks' >&2\n"
+                    "echo 'SUMMARY: AddressSanitizer: 14320 byte(s) leaked in 2 allocation(s).' >&2\n"
+                    ": > ${p}crash-da39a3ee5e6b4b0d3255bfef95601890afd80709\nexit 1\n" % runs)
+    fake.chmod(0o755)
+    monkeypatch.setattr(leakpass.triage, "binary", lambda rev, h: str(fake))
+    corpus, work = tmp_path / "c", tmp_path / "w"
+    corpus.mkdir(); work.mkdir()
+    (corpus / "a").write_text("one")
+    r = leakpass.replay("fuzz_x", str(corpus), 8, "head", {"fuzz_x": {"max_len": 100}}, str(work))
+    assert r["leak"] == (14320, 2) and r["dropped"] == 0
+    assert len(runs.read_text().split()) == 1                      # one run, not a loop
+    assert os.listdir(work / "fuzz_x") == ["a"]
+    assert [f for f in os.listdir(work) if f != "fuzz_x"] == []    # the empty-unit artifact was removed

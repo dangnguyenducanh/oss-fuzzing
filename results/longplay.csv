@@ -1,2 +1,5 @@
 files_played,audio_seconds_per_file,result,count
-24,3.0,ok,24
+360,30.0,ok,355
+360,30.0,timeout,5
+native-recheck,30,slow-input-finishes,5
+native-recheck-slowest-wall-s,30,44.5,load1 34 at the end

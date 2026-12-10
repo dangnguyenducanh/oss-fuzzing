@@ -2,6 +2,8 @@
 """Long-play replay (SPEC 5.3.2, 5.6): play 30 s of audio of a sample of every final corpus on the sanitizer build, outside libFuzzer.
 
   python scripts/longplay.py CORPUS_ROOT [--per-harness 30] [--seconds 30] [--rev head]
+  python scripts/longplay.py recheck [--seconds 30]     replay every timeout of the last run on the plain build of head (no sanitizer, native speed, 120 s limit,
+                                                        SPEC 5.7 step 7): it finishes = "slow input", it does not = "hang"; appends the counts to results/longplay.csv
 
 CORPUS_ROOT has one directory per format harness (data/union/c2/<fuzz_ay>/...). The 12 format harnesses are replayed (the API-level ones have no single music
 file as input). For each harness a fixed random sample (seed 1) of N files is played with fuzz/longplay.cc, one process per file, five at a time on the
@@ -52,7 +54,43 @@ def classify_run(rc, text):
     return cls, rep
 
 
+def recheck(seconds):
+    """Native-speed replay of the timeouts of the last run (private/triage/longplay.csv). The sanitizer build is about 20x slower than a release build, so a
+    timeout there is only a "slow input" if the plain build finishes; the slowest finishing time is reported because SPEC 5.7 step 7 calls an input a problem
+    only when it takes more than 10 s natively."""
+    rows = [r for r in csv.DictReader(open(os.path.join(ROOT, "private", "triage", "longplay.csv"))) if r["kind"] == "timeout"]
+    binp = os.path.join(ROOT, "data", "build", "head", "plain", "bin", "longplay")
+    outdir = os.path.join(ROOT, "private", "crashes", "longplay")
+
+    def one(r, core):
+        t0 = time.time()
+        try:
+            rc = subprocess.run(["taskset", "-c", str(core), "timeout", "120", binp, r["fmt"], str(seconds), os.path.join(outdir, f"{r['fmt']}-{r['file']}")],
+                                capture_output=True, text=True, errors="replace").returncode
+        except Exception:  # noqa: BLE001
+            rc = -2
+        return dict(kind="slow-input-finishes" if rc == 0 else "hang" if rc == 124 else f"exit-{rc}", wall=round(time.time() - t0, 1), load1=os.getloadavg()[0])
+    ru0 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    res = triage.run_parallel(rows, one)
+    path = os.path.join(ROOT, "results", "longplay.csv")
+    lines = [l for l in open(path).read().splitlines() if not l.startswith("native-recheck")]
+    counts = {}
+    for r in res:
+        counts[r["kind"]] = counts.get(r["kind"], 0) + 1
+    for k, v in sorted(counts.items()):
+        lines.append(f"native-recheck,{seconds},{k},{v}")
+    if res:
+        lines.append(f"native-recheck-slowest-wall-s,{seconds},{max(r['wall'] for r in res)},load1 {max(r['load1'] for r in res):.0f} at the end")
+    open(path, "w").write("\n".join(lines) + "\n")
+    print(counts, "slowest wall", max((r["wall"] for r in res), default=0))
+    triage.account_cpu("longplay-recheck", ru0)
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "recheck":
+        ap = argparse.ArgumentParser()
+        ap.add_argument("cmd"); ap.add_argument("--seconds", type=float, default=30)
+        return recheck(ap.parse_args().seconds)
     ap = argparse.ArgumentParser()
     ap.add_argument("corpus_root")
     ap.add_argument("--per-harness", type=int, default=30)
