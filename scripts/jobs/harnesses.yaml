@@ -1,0 +1,18 @@
+# Per-harness settings used by run_queue.py and the OSS-Fuzz build (SPEC 5.3). max_len is the libFuzzer -max_len:
+# big enough for a full valid file of the format (SPC: 66048 bytes + xid6; SP2: 16 + 1024 per track + RAM blocks),
+# small enough to keep corpora under the 2 GB cap. dict/seeds are directories under the repo root.
+fuzz_nsf:   {max_len: 65536,  dict: dict/nsf.dict,  seeds: [seeds/nsf]}
+fuzz_nsfe:  {max_len: 65536,  dict: dict/nsfe.dict, seeds: [seeds/nsfe]}
+fuzz_gbs:   {max_len: 65536,  dict: dict/gbs.dict,  seeds: [seeds/gbs]}
+fuzz_ay:    {max_len: 32768,  dict: dict/ay.dict,   seeds: [seeds/ay]}
+fuzz_hes:   {max_len: 65536,  dict: dict/hes.dict,  seeds: [seeds/hes]}
+fuzz_kss:   {max_len: 65536,  dict: dict/kss.dict,  seeds: [seeds/kss]}
+fuzz_sap:   {max_len: 32768,  dict: dict/sap.dict,  seeds: [seeds/sap]}
+fuzz_gym:   {max_len: 65536,  dict: dict/gym.dict,  seeds: [seeds/gym]}
+fuzz_spc:   {max_len: 66560,  dict: dict/spc.dict,  seeds: [seeds/spc]}
+fuzz_sp2:   {max_len: 140000, dict: dict/sp2.dict,  seeds: [seeds/sp2]}
+fuzz_vgm:   {max_len: 32768,  dict: dict/vgm.dict,  seeds: [seeds/vgm]}
+# 40000 instead of the 16384 in the spec: the shipped upstream test.vgz seed is 32857 bytes and must fit.
+fuzz_vgz:   {max_len: 40000,  dict: dict/vgz.dict,  seeds: [seeds/vgz]}
+# Arm U of the ablation: what upstream ships and no dictionary. Seeds are listed per-arm in the job file.
+fuzz_open_any: {max_len: 70000, dict: null, seeds: [seeds/nsf/upstream_test.bin, seeds/vgz/upstream_test.bin]}

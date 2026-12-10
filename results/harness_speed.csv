@@ -1,0 +1,14 @@
+job,harness,wall_s,cpu_s,cpu_over_wall,execs,exec_per_cpu_s,median_job_exec_per_s,edges_final,load1_at_start,note,run,seed_replay_median_ms,seed_replay_max_ms,seeds_timed
+speed2-fuzz_ay,fuzz_ay,60.34,27.5,0.46,36395,1322.0,0,950,48.39,core shared with other load (cpu/wall 0.46),"run 2: all 13 harnesses, final build except fuzz_vgm",0.0,1,2
+speed2-fuzz_gbs,fuzz_gbs,63.06,43.8,0.69,13212,301.9,242,886,48.39,core shared with other load (cpu/wall 0.69),"run 2: all 13 harnesses, final build except fuzz_vgm",1.0,1,2
+speed2-fuzz_gym,fuzz_gym,71.75,56.2,0.78,2199,39.1,30.0,632,55.96,core shared with other load (cpu/wall 0.78),"run 2: all 13 harnesses, final build except fuzz_vgm",56.0,68,2
+speed2-fuzz_hes,fuzz_hes,61.77,44.2,0.72,8580,194.1,159,905,48.39,core shared with other load (cpu/wall 0.72),"run 2: all 13 harnesses, final build except fuzz_vgm",1,1,1
+speed2-fuzz_kss,fuzz_kss,61.77,39.9,0.65,15268,382.6,285,1028,55.96,core shared with other load (cpu/wall 0.65),"run 2: all 13 harnesses, final build except fuzz_vgm",1.0,2,4
+speed2-fuzz_nsf,fuzz_nsf,66.46,53.0,0.80,3934,74.3,119.0,1246,48.39,core shared with other load (cpu/wall 0.80),"run 2: all 13 harnesses, final build except fuzz_vgm",1.0,46,4
+speed2-fuzz_nsfe,fuzz_nsfe,60.33,37.2,0.62,14327,384.9,188,1403,48.39,core shared with other load (cpu/wall 0.62),"run 2: all 13 harnesses, final build except fuzz_vgm",4,38,3
+speed2-fuzz_open_any,fuzz_open_any,68.48,57.5,0.84,1334,23.2,20.0,1112,56.72,,"run 2: all 13 harnesses, final build except fuzz_vgm",64.5,150,2
+speed2-fuzz_sap,fuzz_sap,72.76,42.2,0.58,6001,142.2,95,597,55.96,core shared with other load (cpu/wall 0.58),"run 2: all 13 harnesses, final build except fuzz_vgm",1.0,7,2
+speed2-fuzz_sp2,fuzz_sp2,70.79,45.2,0.64,59161,1309.2,873.0,934,56.84,core shared with other load (cpu/wall 0.64),"run 2: all 13 harnesses, final build except fuzz_vgm",2.5,7,2
+speed2-fuzz_spc,fuzz_spc,69.45,42.9,0.62,43526,1015.8,718.0,773,55.96,core shared with other load (cpu/wall 0.62),"run 2: all 13 harnesses, final build except fuzz_vgm",2.0,2,2
+speed3-fuzz_vgm,fuzz_vgm,62.25,50.3,0.81,955,19.0,16,884,37.37,,run 3: fuzz_vgm with the FM clock clamp (fuzz/fuzz_format.cc),1,72,3
+speed2-fuzz_vgz,fuzz_vgz,70.84,63.1,0.89,869,13.8,0.0,1189,56.72,,"run 2: all 13 harnesses, final build except fuzz_vgm",118,154,3

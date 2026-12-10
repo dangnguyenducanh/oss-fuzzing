@@ -1,0 +1,5 @@
+- name: speed3-fuzz_vgm
+  harness: fuzz_vgm
+  arm: speed3
+  rep: 1
+  budget_s: 60

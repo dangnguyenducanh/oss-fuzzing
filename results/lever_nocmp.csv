@@ -1,0 +1,11 @@
+job,harness,build,cpu_s,execs,exec_per_cpu_s,edges_final,load1_at_start
+cmp-fuzz-fuzz_ay,fuzz_ay,fuzz,30.5,38987,1279.5,910,44.69
+cmp-fuzz-fuzz_gym,fuzz_gym,fuzz,56.8,2356,41.5,663,44.69
+cmp-fuzz-fuzz_nsf,fuzz_nsf,fuzz,58.9,3264,55.4,1256,44.69
+cmp-fuzz-fuzz_spc,fuzz_spc,fuzz,52.5,52407,997.5,801,44.69
+cmp-fuzz-fuzz_vgm,fuzz_vgm,fuzz,54.5,204,3.7,844,44.69
+cmp-fuzz-nocmp-fuzz_ay,fuzz_ay,fuzz-nocmp,23.9,54854,2292.3,909,45.76
+cmp-fuzz-nocmp-fuzz_gym,fuzz_gym,fuzz-nocmp,56.8,7583,133.5,574,45.76
+cmp-fuzz-nocmp-fuzz_nsf,fuzz_nsf,fuzz-nocmp,50.4,13000,257.9,1194,45.76
+cmp-fuzz-nocmp-fuzz_spc,fuzz_spc,fuzz-nocmp,52.4,151378,2890.5,703,45.76
+cmp-fuzz-nocmp-fuzz_vgm,fuzz_vgm,fuzz-nocmp,46.8,532,11.4,771,45.13
