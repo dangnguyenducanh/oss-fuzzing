@@ -163,3 +163,53 @@ coverage-C1-and-baselines,,manual,0,2026-12-10T21:29:15,,18.0,0,0.00500,,,,,"bas
 triage-r1,,triage,0,2026-12-10T21:30:58,,482.7,0,0.13408,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
 known-r1,,triage,0,2026-12-10T21:31:49,,104.8,0,0.02911,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
 minimize-r1,,triage,0,2026-12-10T21:33:22,,161.3,0,0.04481,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+speed4-fuzz_reader,fuzz_reader,speed4,1,2026-12-10T21:45:59,111.49,89.72,0.50,0.02506,404,53.17,72,0.81,
+speed4-fuzz_file,fuzz_file,speed4,1,2026-12-10T21:45:59,115.17,88.31,1.79,0.02503,3642,53.17,72,0.78,core shared with other load (cpu/wall 0.78)
+speed4-fuzz_tracks,fuzz_tracks,speed4,1,2026-12-10T21:45:59,117.39,89.59,0.77,0.02510,2181,53.17,72,0.77,core shared with other load (cpu/wall 0.77)
+speed4-fuzz_control,fuzz_control,speed4,1,2026-12-10T21:45:59,209.37,167.70,0.00,0.04658,6687,53.17,-9,0.80,"no TIME line: CPU taken from /proc killed (wall limit, or 90 s after the CPU-budget SIGINT)"
+speed4-fuzz_reader,fuzz_reader,speed4,1,2026-12-10T21:56:20,115.40,90.58,0.45,0.02529,334,55.20,72,0.79,core shared with other load (cpu/wall 0.79)
+speed4-fuzz_tracks,fuzz_tracks,speed4,1,2026-12-10T21:56:20,125.95,89.06,1.36,0.02512,11146,55.20,72,0.72,core shared with other load (cpu/wall 0.72)
+speed4-fuzz_tracks,fuzz_tracks,speed4,1,2026-12-10T22:00:00,119.21,89.16,1.47,0.02517,8692,62.16,72,0.76,core shared with other load (cpu/wall 0.76)
+speed4-fuzz_reader,fuzz_reader,speed4,1,2026-12-10T22:00:00,120.49,89.61,0.99,0.02517,1920,62.16,72,0.75,core shared with other load (cpu/wall 0.75)
+speed4-fuzz_control,fuzz_control,speed4,1,2026-12-10T22:00:00,180.67,89.16,1.84,0.02528,3624,62.16,72,0.50,core shared with other load (cpu/wall 0.50)
+speed4-fuzz_file,fuzz_file,speed4,1,2026-12-10T22:00:00,213.50,164.53,0.00,0.04570,2720,62.16,-9,0.77,"core shared with other load (cpu/wall 0.77) no TIME line: CPU taken from /proc killed (wall limit, or 90 s after the CPU-budget SIGINT)"
+triage-speed4,,triage,0,2026-12-10T22:04:04,,148.8,0,0.04133,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+merge-r2,,triage,0,2026-12-10T22:19:27,,884.7,0,0.24575,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+slow-r1,,triage,0,2026-12-10T22:24:11,,27.8,0,0.00772,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+triage-tmpr2,,triage,0,2026-12-10T22:35:33,,47.9,0,0.01331,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+r2-fuzz_control,fuzz_control,r2,3,2026-12-10T22:16:23,1203.43,1157.65,6.15,0.32328,17762,32.14,72,0.97,
+r2-fuzz_nsf,fuzz_nsf,r2,3,2026-12-10T22:16:23,2385.59,2144.40,16.42,0.60023,209798,32.14,72,0.91,
+r2-fuzz_file,fuzz_file,r2,3,2026-12-10T22:16:23,3908.63,3183.37,57.28,0.90018,394893,32.14,72,0.83,
+r2-fuzz_open_any,fuzz_open_any,r2,3,2026-12-10T22:16:23,3954.93,3210.16,30.22,0.90011,322764,32.14,72,0.82,
+r2-fuzz_reader,fuzz_reader,r2,3,2026-12-10T22:16:23,3985.42,3195.66,45.56,0.90034,866788,32.14,72,0.81,
+r2-fuzz_nsfe,fuzz_nsfe,r2,3,2026-12-10T22:36:27,2887.77,2053.80,106.41,0.60006,948980,26.43,72,0.75,core shared with other load (cpu/wall 0.75)
+r2-fuzz_tracks,fuzz_tracks,r2,3,2026-12-10T22:56:10,2586.21,2149.49,11.06,0.60015,23631,54.36,72,0.84,
+r2-fuzz_spc,fuzz_spc,r2,3,2026-12-10T23:24:37,1214.61,1059.96,20.48,0.30012,1115643,48.92,72,0.89,
+triage-tmpr2b,,triage,0,2026-12-10T23:49:23,,412.4,0,0.11456,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+r2-fuzz_hes,fuzz_hes,r2,3,2026-12-10T23:22:20,1717.00,1423.23,17.42,0.40018,290544,69.79,72,0.84,
+r2-fuzz_ay,fuzz_ay,r2,3,2026-12-10T23:22:50,1758.08,1412.85,27.99,0.40023,3171618,62.36,72,0.82,
+longplay,,triage,0,2026-12-10T23:58:18,,0.9,0,0.00025,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+r2-fuzz_gbs,fuzz_gbs,r2,3,2026-12-10T23:39:18,1377.00,1063.26,17.36,0.30017,405730,27.67,72,0.78,core shared with other load (cpu/wall 0.78)
+r2-fuzz_m3u,fuzz_m3u,r2,3,2026-12-10T23:21:33,2635.51,2123.00,37.12,0.60003,6779446,63.08,72,0.82,
+r2-fuzz_kss,fuzz_kss,r2,3,2026-12-10T23:44:52,1495.38,1062.24,18.44,0.30019,399655,37.35,72,0.72,core shared with other load (cpu/wall 0.72)
+r2-fuzz_sap,fuzz_sap,r2,3,2026-12-10T23:50:58,1318.35,1068.92,11.56,0.30013,176184,43.04,72,0.82,
+r2-fuzz_gym,fuzz_gym,r2,3,2026-12-10T23:52:09,1283.31,1076.09,4.79,0.30024,23876,41.49,72,0.84,
+r2-fuzz_sp2,fuzz_sp2,r2,3,2026-12-11T00:02:16,1431.70,999.84,81.03,0.30024,1333884,61.61,72,0.75,core shared with other load (cpu/wall 0.75)
+r2-fuzz_vgm,fuzz_vgm,r2,3,2026-12-11T00:05:30,2413.88,2152.96,7.51,0.60013,19370,45.25,72,0.90,
+r2c-fuzz_vgm,fuzz_vgm,r2,3,2026-12-11T00:21:10,1697.00,1495.52,4.54,0.41668,13459,48.57,72,0.88,
+triage-r2tmp,,triage,0,2026-12-11T00:50:10,,650.3,0,0.18064,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+r2c-fuzz_tracks,fuzz_tracks,r2,3,2026-12-11T00:21:10,2687.84,2390.62,9.93,0.66682,38374,48.57,72,0.89,
+r2c-fuzz_open_any,fuzz_open_any,r2,3,2026-12-11T00:49:28,1707.91,1483.94,16.15,0.41669,127657,31.48,72,0.88,
+r2c-fuzz_file,fuzz_file,r2,3,2026-12-11T01:05:59,1507.68,1178.07,22.04,0.33336,107825,44.61,72,0.80,core shared with other load (cpu/wall 0.80)
+r2b-fuzz_control,fuzz_control,r2,3,2026-12-11T00:09:51,4907.37,4212.27,23.84,1.17670,81979,55.83,72,0.86,
+r2c-fuzz_reader,fuzz_reader,r2,3,2026-12-11T01:17:57,1530.93,1181.60,18.79,0.33344,184616,52.52,72,0.78,core shared with other load (cpu/wall 0.78)
+triage-r2,,triage,0,2026-12-11T01:47:46,,665.4,0,0.18483,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+known-r2,,triage,0,2026-12-11T01:48:35,,69.9,0,0.01942,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+triage-r2,,triage,0,2026-12-11T01:58:29,,695.2,0,0.19311,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+known-r2,,triage,0,2026-12-11T01:59:20,,83.5,0,0.02319,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+known-r2,,triage,0,2026-12-11T02:00:33,,124.1,0,0.03447,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+slow-r2,,triage,0,2026-12-11T02:00:50,,18.4,0,0.00511,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+leakpass-discarded,,manual,0,2026-12-11T04:41:00,,2700,0,0.75000,,,,,"ESTIMATE (upper bound): first leak pass, killed after about 9 minutes on 5 cores, restart loop on a leak report (fixed, see PROGRESS); the run never reached its CPU accounting"
+longplay,,triage,0,2026-12-11T05:01:37,,734.5,0,0.20403,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+leakpass,,triage,0,2026-12-11T05:05:35,,2344.1,0,0.65114,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+longplay-recheck,,triage,0,2026-12-11T05:05:37,,61.9,0,0.01719,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"

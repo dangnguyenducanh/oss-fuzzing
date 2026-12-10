@@ -126,3 +126,73 @@ of the fuzz-forward build, and also the reason the unpatched head has to be used
 
 **Decisions for round 2 that follow from this part** (written here, executed in step 3): (1) the harness with the 1,684-artifact flood gets its reported state silenced or patched in the fuzz-forward build, otherwise round 2 repeats the
 restart loop; (2) the budget goes first to the four API-level harnesses of step 3, because the largest uncovered blocks are API-level, not parser-level; (3) the saturated parser harnesses get small budgets in round 2 (a fresh seed or dictionary change is a better use than time), `fuzz_m3u` and `fuzz_open_any` get more because they were still growing; (4) `fuzz_vgz` gets nothing more.
+
+## Part 3: gap analysis of C1, round 2 on head, and C2
+
+**Method.** `python scripts/gaps.py C1` wrote `results/gaps_C1.csv` (533 functions with an uncovered region). I read the uncovered functions of the 15 files with the most missing lines in the llvm-cov export and in the source, decided per file what to do, and wrote the
+decisions before running round 2. After round 2, `python scripts/coverage.py stage C2 data/union/c2 --rev head --cpu-h 21.07` measured the final corpora with the same script as every earlier stage and `python scripts/gaps.py C2` and
+`python scripts/gaps.py compare C1 C2` wrote the function list (`results/gaps_C2.csv`) and the before/after table (`results/gaps_C1_to_C2.csv`).
+The union `data/union/c2` is the round-1 start corpus, the round-1 output and the round-2 output (`scripts/merge_corpora.py union`); its 21.07 CPU-h are the PSD ablation arm (2.50, which built the round-1 start corpus) + round 1 (6.60) + round 2 (11.97).
+`C1u` is the same union without round 2 (9.1 CPU-h): it separates "more corpus from the same harnesses" from round 2.
+
+**Round 2** (`scripts/jobs/r2.yaml`, `r2b.yaml`, `r2c.yaml`, written by `python scripts/gen_jobs.py r2|r2b|r2c`): 17 harnesses (all but `fuzz_vgz`), **11.97 CPU-h**, starting from the round-1 corpora reduced with `-merge=1` (the four new harnesses from their seeds only), libFuzzer `-seed=3`
+(not 1, round 1; not 2, the seed under which one HES run stalled). Budgets in CPU-s: `fuzz_control` 5,400; `fuzz_reader`, `fuzz_file`, `fuzz_open_any` 3,240 each; `fuzz_nsf`, `fuzz_vgm`, `fuzz_nsfe`, `fuzz_tracks`, `fuzz_m3u` 2,160 each; AY and HES 1,440;
+SPC, GBS, KSS, SAP, GYM and SP2 1,080 each (decisions (2) and (3) above). Two kinds of split: `fuzz_control` was stopped once at 1,164 CPU-s because two timeouts came from the harness itself (the cost of `gme_seek_scaled` is `ms / tempo` and I had charged `ms`;
+fixed in the harness) and continued on the same corpus with another seed (`r2b`); and five harnesses were continued as `r2c` on a build that carries the diagnostic patches for the bugs that were stopping them (PROGRESS decisions 46 and 47).
+Per harness: `results/r2_harness.csv` (`python scripts/analyze.py r2`). Load average at job start 26 to 70.
+
+**Coverage, head, core lines 19,579** (`results/coverage_stages.csv`):
+
+| Stage | CPU-h | core line % | lines | core function % | core region % |
+|---|---|---|---|---|---|
+| `Y_all` (upstream tests and demos) | 0 | 19.42 | 3,802 | 30.60 | 11.87 |
+| `S0` (seeds replayed once) | 0 | 49.62 | 9,716 | 72.55 | 32.08 |
+| `C1` (round 1) | 6.6 | 87.20 | 17,073 | 76.60 | 90.34 |
+| `C1u` (C1 plus the PSD ablation corpora, no round 2) | 9.1 | 87.43 | 17,118 | 76.60 | 90.69 |
+| **`C2` (final corpora)** | **21.07** | **91.63** | **17,940** | **83.71** | **94.20** |
+
+C2 is 4.43 points above C1 and 4.20 above C1u: the union with the ablation corpora alone adds 0.23 points, so the rest comes from round 2. 44 corpus files had to be left out of the C2 replay because they crash the sanitizer-free cov build
+(decision 34; column `excluded_inputs`; none in C1), which can only lower C2.
+
+By file group (`python scripts/analyze.py groups`, `results/coverage_by_group.csv`; core+ext, 20,553 lines):
+
+| Group | lines | `Y_all` % | `S0` % | `C1` % | `C2` % |
+|---|---|---|---|---|---|
+| sound chips and DSPs | 6,065 | 26.35 | 69.33 | 86.31 | 88.59 |
+| CPU emulators | 7,515 | 3.49 | 17.54 | 90.99 | 91.82 |
+| format loaders | 3,824 | 13.60 | 74.22 | 92.00 | 96.34 |
+| playlist (M3U) | 401 | 1.50 | 92.02 | 97.01 | 97.01 |
+| data readers | 276 | 51.09 | 47.10 | 47.83 | 90.94 |
+| core, buffers and public API | 2,472 | 51.58 | 58.29 | 64.72 | 82.04 |
+
+**Gap decisions, each with the number it moved** (lines missing in `C1` and in `C2`, from `results/gaps_C1_to_C2.csv`; functions never called, from `gaps_C1.csv` and `gaps_C2.csv`: 352 before, 269 after, 83 newly called):
+
+| # | File (missing C1 to C2) | What I read | Decision | Result |
+|---|---|---|---|---|
+| G1 | `Effects_Buffer.cpp` (202 to 26), `Music_Emu.cpp` (95 to 12) | stereo depth, equaliser, echo, fade, tempo, mute and seek: functions that only an application calls | new harness `fuzz_control`: a stream of calls on a loaded emulator, one valid file per type | 176 and 83 lines gained, the largest gains |
+| G2 | `Data_Reader.cpp` (144 to 25) | `Callback_Reader`, `Std_File_Reader`, `get_gzip_eof`: no memory-only input reaches them | new harnesses `fuzz_reader` (a callback that fails the k-th read) and `fuzz_file` (a file in `/dev/shm`) | 119 lines gained; data readers group 47.8 to 90.9 % |
+| G3 | `gme.cpp` (123 to 32) | public API functions no round-1 harness calls (`gme_load_tracks`, `gme_open_file`, `gme_load_custom`, the control calls) | the same harnesses plus `fuzz_tracks` (several files in one emulator) | 91 lines gained |
+| G4 | `Vgm_Emu.cpp` (70 to 49), `Snes_Spc.cpp` (48 to 16), `Nes_Fds_Apu.cpp` (49 to 22), `Nes_Vrc7_Apu.cpp` (64 to 40) | VGM multi-file set-up, SPC seeking, FDS and VRC7 register paths | `fuzz_tracks` and `fuzz_control`, and the continued parser runs; which harness did it was not measured | 21, 32, 27 and 24 lines gained |
+| G5 | `Multi_Buffer.cpp` (153 to 153) | `Stereo_Buffer`, `Mono_Buffer`, `Silent_Buffer`: `gme_new_emu` always installs an `Effects_Buffer` (`gme.cpp` lines 236 and 240), so `Classic_Emu::set_sample_rate_` never builds a `Stereo_Buffer` | none: **not reachable through the public API**, 0.8 points of the core denominator | 0 gained |
+| G6 | `ext/emu2413.c` (335 to 289; outside the core denominator) | the VRC7 wrapper uses 7 of its entry points; the rate converter, `OPLL_calc`, the channel masks and `OPLL_setPatch` are not called by libgme | none: vendored code with unused entry points | 46 gained, harness not measured |
+| G7 | `Ym2612_Nuked.cpp` (124 to 121) | `OPN2_Read`, the test pins and `OPN2_GenerateStream` are not called by the wrapper; the rest is gated by the YM2612 clock, which `fuzz_vgm` clamps to 16 MHz | none: the clamp costs a few paths (decision 23), removing it costs 4 to 6 s per input | 3 gained |
+| G8 | six CPU emulators (`Kss_Cpu.cpp` 107 to 100, `Ay_Cpu.cpp` 103 to 102, `Spc_Cpu.h` 90 to 90, `Hes_Cpu.cpp` 89 to 81, `Nes_Cpu.cpp` 89 to 85, `Sap_Cpu.cpp` 81 to 81) | I listed the uncovered lines of `Spc_Cpu.h`, `Sap_Cpu.cpp` and `Kss_Cpu.cpp` with `llvm-cov show`: macro definition lines and block braces (llvm-cov counts them as lines when a macro is expanded in only some places) and interrupt paths (delayed CLI and SEI, interrupt entry) | none: line accounting plus IRQ timing that three 23-ms play calls do not reach | 7, 1, 0, 8, 4 and 0 gained |
+| G9 | `Blip_Buffer.cpp` (90 to 89), `Fir_Resampler.cpp` (51 to 39) | `Blip_Buffer::read_samples` is called only by `Mono_Buffer` (`Multi_Buffer.h`, G5); `Fir_Resampler::input_needed` and `avail_` have no caller in the library | none | 1 and 12 gained |
+
+I wrote no dictionary or seed change for any decision: part 1 had shown that dictionaries do not move the number, and every missing block above is either an API call that no input byte can trigger (G1 to G3: it needs a harness) or not reachable (G5 to G9).
+
+**What round 2 did for the parsers.** Final libFuzzer edge count of the last job, round 1 to round 2 (`results/r1_harness.csv`, `results/r2_harness.csv`): AY 1,407 to 1,413, GBS 1,193 to 1,194, GYM 764 to 764, HES 1,041 to 1,042, KSS 1,524 to 1,533, NSF 1,446 to 1,456,
+SAP 840 to 840, SPC 896 to 898, SP2 1,020 to 1,028: the saturated parsers moved by at most 10 edges for 0.3 to 0.6 CPU-h each, as part 2 predicted. `fuzz_nsfe` (1,609 to 1,749), `fuzz_vgm` (1,000 to 1,050), `fuzz_m3u` (986 to 1,101) and `fuzz_open_any` (3,706 to 5,598) were still growing;
+the new harnesses ended at 5,473 (`fuzz_file`), 5,301 (`fuzz_reader`), 2,766 (`fuzz_control`) and 1,640 (`fuzz_tracks`). Edge counts of different binaries are not comparable; only the change within one harness is.
+Throughput in round 2 (exec per CPU-second over the whole job): `fuzz_control` 18.5, `fuzz_tracks` 13.6 and `fuzz_vgm` 9.0 miss the goal of 20; `fuzz_file` 113, `fuzz_reader` 237 and `fuzz_open_any` 95 meet it; the others 22 to 3,138.
+
+**What C2 still misses: 1,639 core lines (8.4 %).** The largest: `Multi_Buffer.cpp` 153 (G5), `Ym2612_Nuked.cpp` 121 (G7), the six CPU emulators 539 (G8), `Blip_Buffer.cpp` 89 (G9), `Vgm_Emu.cpp` 49, `Nes_Vrc7_Apu.cpp` 40, `Fir_Resampler.cpp` 39.
+At least the 153 lines of G5 cannot be reached through the public API, so the ceiling for public-API fuzzing of this configuration is below 99.2 %. What I can defend is: 91.6 % reached, at least 0.8 points unreachable, the rest not read function by function.
+
+**Leak pass and long play**, the two checks that libFuzzer's 3-call fork-mode runs cannot make:
+- `python scripts/leakpass.py data/union/c2` replays the final corpora once on the sanitizer build with leak detection on: 18 harnesses, 56,909 files, 0 dropped, 14 harnesses with a leak report, 186,160 bytes in 26 allocations, **all one stack**: the same 7,160-byte block, once or twice per harness. It does not depend on the corpus file (every single file of one corpus "leaks"):
+  it is the empty input that libFuzzer always runs, which I then reproduced with a 3-line program on the public API; the stack and the cause are in the private register. A defect, not a memory-safety bug (class `leak`). I did not check why the other 4 harnesses do not report it.
+  The first version of the script restarted for ever on a leak report (libFuzzer saves the empty input as a "crash" and the script looked for a corpus file to drop); that cost an estimated 0.75 CPU-h (Problems in `PROGRESS.md`) and `tests/test_round2_tools.py` now covers it.
+- `python scripts/longplay.py data/union/c2 --per-harness 30 --seconds 30 --rev head-fwd2` plays 30 s of audio of 30 random files of each of the 12 format corpora with ASan and UBSan (the harnesses play 70 ms): 360 files, 355 ran to the end with no report, 5 VGM files hit the 120-s limit.
+  `python scripts/longplay.py recheck` replays those 5 on the plain build: all 5 finish (up to 44.5 s of wall time for 30 s of audio, host load 34), so they are slow inputs (an FM chip at a high clock), not hangs. No sanitizer report in 30 s of audio on a build with the diagnostic patches (`head-fwd2`);
+  a report there would have been re-checked on the unpatched head. `results/longplay.csv`, `results/leakpass.csv`.

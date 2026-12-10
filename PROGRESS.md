@@ -5,6 +5,9 @@
 - 2026-12-10, **step 1 done** (foundation, builds, round-1 harnesses, seeds, dictionaries, runner, baseline coverage, Docker smoke).
   Step 2 (ablation and round-1 campaign) is next. Nothing is running; the ledger total is 1.03 CPU-h of the 38 CPU-h cap
   (0.40 of it is the spec probe).
+- 2026-12-10, **step 2 done** (ablation on 0.6.5, round 1 on head, first triage; ledger 19.70 CPU-h).
+- 2026-12-11, **step 3 done** (gap analysis, four API-level harnesses, round 2, C2, triage, regression tests, draft reports, leak pass, long play; ledger 34.65 CPU-h of the 38 cap).
+  Step 4 (OSS-Fuzz integration, README, final verification) is next. Nothing is running.
 
 ## Step 1: what was built and the commands that produced the numbers
 Run everything with `. scripts/env.sh` semantics (conda env `swecy`, `PYTHONNOUSERSITE=1`, cores 8-12 only).
@@ -220,3 +223,98 @@ Step 2 additions to the ledger (same command; step 2 own use is the total minus 
 - Uncovered after C1 (`docs/GAPS.md`, part 2): the effects buffers, `Multi_Buffer`, the file readers, `gme.cpp` API functions, `emu2413.c`: candidates for `fuzz_control`, `fuzz_reader`, `fuzz_tracks`. Read the uncovered functions before writing the harnesses.
 - Silence or patch the one UB state that flooded a round-1 job before round 2, or its job restarts instead of fuzzing. The ablation and round 1 both used the same private ignorelist (two UB-only classes).
 - CPU: 19.70 CPU-h used; round 2 planned at 11 CPU-h plus 3 for triage, so about 33.7 CPU-h at the end, under the 38 cap.
+
+## Step 3: gap analysis, round 2, triage, regression tests, draft reports
+
+An earlier run of this step was cut off after round 2, the C2 coverage and most of the private work. I kept every finished result (round 2 jobs and their corpora, the triage of 878 artifacts, the five drafts, the patches, the regression runner),
+re-verified what the milestones need (regression run, novelty check against freshly fetched issues and advisories, tests, leak check) and finished what was missing (leak pass, long play with native-speed re-check, the gap and findings write-up, the ledger).
+
+### What was built and the commands that produced the numbers
+| Item | Where | Command |
+|---|---|---|
+| four API-level harnesses (`fuzz_tracks`, `fuzz_reader`, `fuzz_file`, `fuzz_control`), seeds | `fuzz/`, `seeds/`, `docs/HARNESSES.md` | `bash scripts/build.sh fuzz`; seeds by `python scripts/gen_seeds.py seeds` |
+| smoke and speed of the four | `scripts/jobs/speed4.yaml` | `python scripts/gen_jobs.py speed4`; `python scripts/run_queue.py scripts/jobs/speed4.yaml` (rows `speed4-*` of `results/harness_speed.csv`) |
+| gap analysis, before/after | `scripts/gaps.py` | `python scripts/gaps.py C1`; `python scripts/gaps.py C2`; `python scripts/gaps.py compare C1 C2` (`results/gaps_C1.csv`, `gaps_C2.csv`, `gaps_C1_to_C2.csv`) |
+| start corpora of round 2, union corpora of a stage | `scripts/merge_corpora.py` | `python scripts/merge_corpora.py r2`; `python scripts/merge_corpora.py union c2 DIR...` |
+| round 2 (17 harnesses, 11.97 CPU-h) | `scripts/jobs/{r2,r2b,r2c}.yaml` | `python scripts/gen_jobs.py r2` (and `r2b`, `r2c`); `python scripts/run_queue.py scripts/jobs/r2.yaml`; table `python scripts/analyze.py r2` |
+| C1u, C2 coverage | `scripts/coverage.py` | `python scripts/coverage.py stage C2 data/union/c2 --rev head --cpu-h 21.07`; groups `python scripts/analyze.py groups` |
+| triage of round 2 | `scripts/triage.py` | `scan r2 r2- r2b- r2c-`, `known r2`, `slow r2` (class counts only in `results/triage_r2.csv`) |
+| novelty check | `scripts/novelty.py` | `fetch`, `search TERM...`, `show ID` (read-only `gh` calls; texts in `private/upstream`) |
+| findings table | `scripts/findings.py` | `python scripts/findings.py summary` reads `private/findings.csv` and writes `results/findings_summary.csv` |
+| regression tests | private (`private/regress/run.sh`, `cases.csv`) | `bash private/regress/run.sh` (`scripts/replay.sh` is the public stub that only prints a notice) |
+| leak pass | `scripts/leakpass.py` | `python scripts/leakpass.py data/union/c2` (`results/leakpass.csv`) |
+| long play | `scripts/longplay.py` | `python scripts/longplay.py data/union/c2 --per-harness 30 --seconds 30 --rev head-fwd2`; `python scripts/longplay.py recheck` (`results/longplay.csv`) |
+| tests | `tests/` | `PYTHONNOUSERSITE=1 python -m pytest tests` (71 tests, all pass) |
+
+### Measured numbers (every one is in a CSV under `results/`; reading and caveats in `docs/GAPS.md`, part 3)
+- **Coverage, same llvm-cov script for every stage** (head, core lines 19,579): `Y_all` 19.42 %, `S0` (seeds) 49.62 %, `C1` 87.20 %, `C1u` 87.43 %, **`C2` 91.63 %** (17,940 lines; functions 83.71 %, regions 94.20 %).
+  C2 >= C1 (M5). 44 corpus files crashed the sanitizer-free cov build and were left out of the C2 replay (the number can only be low by that).
+- **Round 2: 11.97 CPU-h** on 17 harnesses (all but `fuzz_vgz`), `-seed=3`, load average at job start 26 to 70. New harnesses: `fuzz_control` 1.50 CPU-h at 18.5 exec per CPU-s, `fuzz_file` 1.23 at 113, `fuzz_reader` 1.23 at 237, `fuzz_tracks` 1.27 at 13.6. `fuzz_vgm` 9.0 exec per CPU-s.
+- **What moved C1 to C2 (lines missing C1 to C2):** `Effects_Buffer.cpp` 202 to 26, `Data_Reader.cpp` 144 to 25, `gme.cpp` 123 to 32, `Music_Emu.cpp` 95 to 12: API-level code that only the new harnesses reach. The saturated parser harnesses moved by at most 10 edges in 0.3 to 0.6 CPU-h each.
+  `Multi_Buffer.cpp` (153 lines, 0.8 points) is not reachable through the public API. 1,639 core lines (8.4 %) remain.
+- **Findings (class counts, `results/findings_summary.csv`): K = 3 new memory-safety root causes** (1 null or wild pointer dereference, 2 out-of-bounds reads), each with a regression test and a draft report; **0 fixed upstream, no identifier assigned, nothing sent.**
+  Also listed and not counted: 2 out-of-bounds reads that upstream has already published (reproduced on 0.6.6 and head), 5 UB-only reports, 2 slow-or-hang, 2 unbounded allocations, 1 leak.
+- **Triage of round 2:** 878 artifacts in 13 jobs, all parsed; 41 stage-1 groups; 19 crash states (`results/triage_r2.csv`: 2 out-of-bounds reads, 3 UB-only, 3 slow-or-hang, 2 unbounded allocation, 1 that did not reproduce, 8 groups of timeouts and out-of-memory artifacts that were counted and not replayed).
+- **Regression tests** (`logs/regress_final.log`, run on 2026-12-11): 7 cases, all "ok" (fail on at least one unpatched flavour of fuzz, plain and ASan builds, pass on all three patched). The case for the one read-only overflow fails on the fuzz and ASan builds and passes on the plain build: a plain build has no way to notice an out-of-bounds heap read.
+- **Novelty check** (2026-12-11, issues and advisories fetched again: 108 issues, 26 advisories; upstream master still 579fc3b): K = 3 are `new`; the closest hits were read and set aside (private register).
+- **Leak pass** over the final corpora (18 harnesses, 56,909 files): 14 harnesses report a leak, 186,160 bytes in 26 allocations, all one stack, independent of the input (an empty input triggers it). Other defect, not counted.
+- **Long play** (12 format corpora, 30 files each, 30 s of audio, ASan and UBSan): 355 of 360 files ran to the end with no report; 5 timed out at 120 s and all 5 finish on the plain build (up to 44.5 s wall for 30 s of audio, load 34): slow inputs, not hangs.
+- **CPU ledger after step 3: 34.65 CPU-h** (step 3 own use 14.95 against 14 planned, +6.8 %): round 2 11.97, triage replays 0.73 + 0.08 known + 0.01 slow, merges 0.25, speed4 0.29, leak pass 0.65, long play 0.22, estimate for the discarded first leak pass 0.75. Cap 38.
+  Fuzzing jobs alone (ablation 10.03 + round 1 6.60 + round 2 11.97 + the step 1 speed runs) are the figure for the headline; the exact sum is `python scripts/analyze.py cpu` at step 4.
+
+### Step 3 decisions
+(Numbers 42 to 56 continue the list above; decisions 46 and 47 and 52 are cited by comments in `scripts/gen_jobs.py` and by `docs/GAPS.md`.)
+42. **Round 2 is a fuzz-forward round like round 1** (decision 33): the jobs run on `data/build/head-patched`, which carried the first three private diagnostic patches when round 2 started; every crash state is replayed on the unpatched head and on 0.6.6 (`triage.py known r2`).
+43. **The four API-level harnesses stay inside `gme.h`:** `fuzz_tracks` never passes a count of 0 files and always hands sizes that sum to the buffer; `fuzz_reader` serves exactly the bytes asked for and fails the k-th call; `fuzz_file` names its file with the process id and removes a dead process's file at the next start;
+    `fuzz_control` keeps every argument in the documented range and plays or seeks only after a successful `gme_start_track`, within a budget of 4 s of emulated audio (HARNESSES.md).
+44. **Short play for the API harnesses** (1024 samples of the first and last track, not 3 x 2048) and **the FM clock clamp moved into `common.h`** so every harness that can load a VGM applies it. Reason: the first `fuzz_reader` run was at 3.7 exec per CPU-s, held down by two 4 to 6 s inputs; after both changes it is at 21 (speed4) and 237 over round 2.
+45. **Round 2 budgets** (CPU-s): `fuzz_control` 5,400; `fuzz_reader`, `fuzz_file`, `fuzz_open_any` 3,240; `fuzz_nsf`, `fuzz_vgm`, `fuzz_nsfe`, `fuzz_tracks`, `fuzz_m3u` 2,160; AY and HES 1,440; the six other saturated parsers 1,080; `fuzz_vgz` none. `-seed=3`. Start corpora: `merge_corpora.py r2` (`-merge=1` on the fuzz-forward build; the VGM merge alone took more than 20 minutes because of its slow FM inputs).
+46. **Round 2c** (5 harnesses, 7,800 CPU-s = 2.17 CPU-h of the 11.97): during round 2, three findings that are now in the private register (RC-003, RC-004, RC-005) stopped five harnesses from going deeper. Those harnesses continued on `data/build/head-fwd2`
+    (`BUILD_TAG=head-fwd2 scripts/build.sh fuzz --patches private/patches`, built with the patches that existed at 00:20 on 2026-12-11) on the same corpus directory with `-seed=5`. The reason is the same as decision 33: a fuzzer that stops at a known state learns nothing about what lies behind it.
+47. **The diagnostic patch of one of those findings (RC-003) was extended** after round 2c found a second symptom of the same root cause; `head-patched` was rebuilt at 01:50 with all six final patches, and the regression cases (including the second symptom) run on those. It is one root cause with two symptoms, not two bugs.
+48. **C1u and C2 definition.** `C2` is the union of everything the campaign kept (`merge_corpora.py union`): round-1 start corpus, round-1 output, round-2 output. Its CPU-h label (21.07) includes the PSD ablation arm (2.50) that built the round-1 start corpus. `C1u` is the same union before round 2, the control for "extra corpus without round 2".
+49. **No seed or dictionary change in round 2** (GAPS.md part 3, G1 to G9): every remaining gap is either an API call no input byte can trigger or unreachable; dictionaries did not move coverage in the ablation.
+50. **Leaks are "other defects"** (SPEC 5.7): a new class `leak` in the private register and in `findings.py`; never counted in K. The leak pass runs on `head-patched` (fuzz flavour, leak detection on) because libFuzzer fork-mode runs cannot afford a leak report at every restart.
+51. **Long play uses `head-fwd2`** (all patches known then) so a known bug does not stop the 30-s play before it reaches new code; a report there would be re-checked on the unpatched head. A timeout of the sanitizer build is re-run on a plain build (`build.sh plain` now also builds `longplay`), per SPEC 5.7 step 7.
+52. **`gme_seek_scaled` is charged `ms / tempo` against the audio budget of `fuzz_control`** (at tempo 0.02 a scaled second is 50 s of emulation). The first round-2 run of `fuzz_control` had 2 timeouts from this harness mistake, was stopped at 1,164 CPU-s, fixed, and continued as `r2b` with another seed on the same corpus (total 1.50 CPU-h, the 5,400 CPU-s planned).
+53. **Counting K:** RC-001 counts as a null or wild pointer dereference (the pointer is invalid because of unchecked input, not because of a plain missing NULL check). RC-002 and RC-003 count although they need a particular API use and not only a crafted file: the calls are documented, the file is valid, and the library does the wrong thing with the heap. The drafts say so.
+54. **Not counted although they crash a release build:** one UB-class crash (SIGFPE) and one hang. Both have a draft report for the owner's information (RC-004, RC-005) but stay out of K and out of the public "memory-safety" count.
+55. **Two bugs upstream has already published are "already public", not "found"**, although the advisory lists 0.6.6 as patched and both still reproduce on the 0.6.6 tag and on head: they are not new, and I say so in the drafts' novelty section instead of presenting them as mine.
+56. **The public findings text** (the section below) holds only counts and classes. API names, file names and format names of unfixed bugs are in `private/` only.
+
+### Problems and dead ends (also for the README "What didn't work")
+- **First leak pass: an endless restart loop.** libFuzzer reports a leak found at exit as a crash with an empty artifact; my script looked for the corpus file to drop, found none, and restarted the replay without end (five processes, about 9 minutes, estimated 0.75 CPU-h in the ledger as `leakpass-discarded`).
+  Fixed by recognising the leak report (`tests/test_round2_tools.py` has a fake harness that reproduces the situation). Then I bisected a corpus to find which file leaks: every file does; the leak comes from the empty input libFuzzer always runs.
+- **Harness mistake in `fuzz_control` (2 timeouts)**, decision 52. **First `fuzz_reader` run at 3.7 exec per CPU-s**, decision 44. Both are harness-caused, none of them a library finding.
+- **Coverage replay of C2** crashed or hung on corpus files that corrupt the heap of the sanitizer-free build with no crash file saved (a hung crash handler); `coverage.py` now has a per-file fallback and a 1,200-s limit per replay (`tests/test_coverage.py`), and counts 44 excluded inputs.
+- **`results/r2_harness.csv` first left out the `r2c` jobs** (the job-name filter knew `r2-` and `r2b-` only); fixed, the CPU of the table now sums to the 11.97 CPU-h of the ledger.
+- **Three harnesses miss the 20 exec per CPU-s goal** in round 2: `fuzz_control` (18.5), `fuzz_tracks` (13.6), `fuzz_vgm` (9.0). The first two are the cost of playing through sanitizers; the third is the FM chip.
+- **Not reachable:** `Multi_Buffer.cpp`, the unused entry points of the vendored YM2413 code, and about 540 lines in the six CPU emulators (mostly macro lines and interrupt paths) are not reached and I do not expect more CPU to change that.
+- **The two published bugs are still reproducible on 0.6.6:** I recorded it; reporting it is the owner's decision.
+- **One HES stall and the 8 of 19 known fixes never rediscovered** (step 2) were not revisited.
+
+### Public findings text (for `docs/FINDINGS.md` in step 4; counts and classes only)
+`results/findings_summary.csv`, written by `python scripts/findings.py summary`:
+
+| class | count | status |
+|---|---|---|
+| null or wild pointer dereference | 1 | reported: pending (owner) |
+| out-of-bounds read | 2 | reported: pending (owner) |
+| out-of-bounds read | 2 | already public (reproduced, not counted) |
+| slow input or hang | 2 | not counted |
+| undefined behaviour only | 5 | not counted |
+| unbounded allocation | 2 | not counted |
+| leak | 1 | not counted |
+
+K = 3 root causes at the pinned commit 579fc3b (the tip of the upstream default branch when I checked on 2026-12-11), each with a regression test and a draft report; none sent; 0 fixed upstream; no identifier. Two of the three need a particular use of the API as well as a valid or crafted file;
+severity as I judge it in the drafts is low to medium (denial of service, an out-of-bounds read or write next to an emulator-owned buffer); no information leak shown, no exploit attempted. I count the root cause, not the crash file; memory-safety classes only; novelty is a reading by me of all 108 issues and 26 advisories, so a maintainer's answer can lower K.
+The claim in words, until the owner has sent the reports: "prepared 3 disclosure reports to the project's SECURITY.md for new memory-safety bugs; 0 fixed upstream so far; no CVE".
+Known-bug rediscovery on 0.6.5 (E2, `results/known_bugs.csv`): 11 of 19 candidate fix commits of 0.6.5 to 0.6.6 were rediscovered by at least one of the four arms (U 2 / 3, P 8 / 8, PS 10 / 10, PSD 11 / 9 for the two repetitions).
+Limits: default YM2612 core and default options; 3 short play calls per input plus a 30-s play on a sample; two repetitions per arm; one host at a load of 26 to 84 from other users.
+
+### Handoff to step 4
+- Private deliverables are complete: `private/FINDINGS.md`, `private/findings.csv` (15 root causes), `private/reports/RC-001` to `RC-005`, `private/patches/0001` to `0006`, `private/regress/` (7 cases). `git ls-files | grep -c '^private/'` is 0 and `scripts/check_public.sh` is clean.
+- `docs/FINDINGS.md` does not exist yet: the text above is its content. `README.md` does not exist yet.
+- Public numbers to use, with their files: coverage `results/coverage_stages.csv` (`Y_all`, `S0`, `C1`, `C1u`, `C2`), groups `results/coverage_by_group.csv`, ablation `results/ablation_summary.csv`, throughput `results/harness_speed.csv`, `results/r1_harness.csv`, `results/r2_harness.csv`, findings `results/findings_summary.csv`, leak and long play `results/leakpass.csv`, `results/longplay.csv`, CPU `results/cpu_ledger.csv`.
+- `data/` is 6 GB (cap 15). `data/union/c2` holds the final corpora (hard links). Delete `data/tmp/leakpass` and the `cov_work` profiles of finished stages before packaging if disk is needed.
+- Seeds: `fuzz/seed_embed.h` is generated by `build.sh`, not committed. 18 fuzz targets are built (12 format harnesses, `fuzz_open_any`, `fuzz_m3u` and the four API-level ones); all 18 ran in the campaign (`fuzz_vgz` in the ablation and round 1, not in round 2), so N for the headline is 18 (SPEC planned 17; `fuzz_file` was added in step 3). The OSS-Fuzz build needs 18 seed zips.
