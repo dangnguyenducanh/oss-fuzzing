@@ -1,0 +1,7 @@
+# Python 3.11. Versions are the ones installed in the shared env on 2026-12-10.
+# Install into a project venv or the shared env with: python -m pip install -r requirements.txt
+matplotlib==3.11.2
+pandas==3.1.2
+numpy==2.4.6
+pytest==9.2.0
+PyYAML==6.0.3

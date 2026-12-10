@@ -1,0 +1,25 @@
+# data and outputs (never committed)
+data/
+logs/
+build/
+private/
+.venv/
+node_modules/
+corpora/
+crash-*
+timeout-*
+oom-*
+slow-unit-*
+leak-*
+*.profraw
+*.profdata
+*.db
+*.log
+# python / tools
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+# editor / os
+.DS_Store
+*.swp
