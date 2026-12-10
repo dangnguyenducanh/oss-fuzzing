@@ -26,3 +26,7 @@ speed2-fuzz_spc,fuzz_spc,69.45,42.9,0.62,43526,1015.8,718.0,773,55.96,core share
 speed2-fuzz_vgm,fuzz_vgm,87.03,78.1,0.90,206,2.6,5,848,54.96,,"run 2: all 13 harnesses, final build except fuzz_vgm"
 speed2-fuzz_vgz,fuzz_vgz,70.84,63.1,0.89,869,13.8,0.0,1189,56.72,,"run 2: all 13 harnesses, final build except fuzz_vgm"
 speed3-fuzz_vgm,fuzz_vgm,62.25,50.3,0.81,955,19.0,16,884,37.37,,run 3: fuzz_vgm with the FM clock clamp (fuzz/fuzz_format.cc)
+speed4-fuzz_control,fuzz_control,180.67,91.0,0.50,3624,39.8,30.5,2721,62.16,core shared with other load (cpu/wall 0.50),"run 4 (step 3): the four API-level harnesses, 90 CPU-s each from their own seeds, short play pass and FM clock clamp"
+speed4-fuzz_file,fuzz_file,213.50,164.5,0.77,2720,16.5,13.5,2854,62.16,"core shared with other load (cpu/wall 0.77) no TIME line: CPU taken from /proc killed (wall limit, or 90 s after the CPU-budget SIGINT)","run 4 (step 3): the four API-level harnesses, 90 CPU-s each from their own seeds, short play pass and FM clock clamp"
+speed4-fuzz_reader,fuzz_reader,120.49,90.6,0.75,1920,21.2,26,2640,62.16,core shared with other load (cpu/wall 0.75),"run 4 (step 3): the four API-level harnesses, 90 CPU-s each from their own seeds, short play pass and FM clock clamp"
+speed4-fuzz_tracks,fuzz_tracks,119.21,90.6,0.76,8692,95.9,89.0,1430,62.16,core shared with other load (cpu/wall 0.76),"run 4 (step 3): the four API-level harnesses, 90 CPU-s each from their own seeds, short play pass and FM clock clamp"

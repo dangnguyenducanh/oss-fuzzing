@@ -53,7 +53,12 @@ def test_group_cpu_counts_a_busy_process_and_its_waited_children(tmp_path):
         "time.sleep(60)\n")
     p = subprocess.Popen([sys.executable, str(script)], start_new_session=True)
     try:
-        time.sleep(3)                                      # the child is finished and waited for, the parent is idle
+        # The child is finished and waited for and the parent is idle once the group has used 1.2 CPU-s. Poll for that instead of sleeping a fixed
+        # time: on the shared host (load 30 to 60) two busy loops can need far more than 3 s of wall time to get 1.2 s of CPU.
+        deadline = time.time() + 60
+        while rq.group_cpu_s(p.pid) < 1.1 and time.time() < deadline:
+            time.sleep(0.5)
+        time.sleep(0.5)
         cpu = rq.group_cpu_s(p.pid)
         assert 1.0 <= cpu <= 2.6, cpu                     # about 0.6 + 0.6 plus interpreter start-up
     finally:

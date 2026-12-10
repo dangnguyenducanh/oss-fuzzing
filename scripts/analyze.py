@@ -88,6 +88,7 @@ RUN_NOTES = {
     "speed-": "run 1: before the Kss_Cpu ignorelist entry; fuzz_open_any failed to start (seed files, not a directory)",
     "speed2-": "run 2: all 13 harnesses, final build except fuzz_vgm",
     "speed3-": "run 3: fuzz_vgm with the FM clock clamp (fuzz/fuzz_format.cc)",
+    "speed4-": "run 4 (step 3): the four API-level harnesses, 90 CPU-s each from their own seeds, short play pass and FM clock clamp",
 }
 
 
@@ -272,7 +273,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("cpu")
-    s = sub.add_parser("speed"); s.add_argument("--prefixes", nargs="+", default=["speed-", "speed2-", "speed3-"])
+    s = sub.add_parser("speed"); s.add_argument("--prefixes", nargs="+", default=["speed-", "speed2-", "speed3-", "speed4-"])
     l = sub.add_parser("lever"); l.add_argument("--prefix", default="cmp-")
     sub.add_parser("ablation"); sub.add_parser("ablation_harness"); sub.add_parser("groups"); sub.add_parser("r1")
     a = ap.parse_args()

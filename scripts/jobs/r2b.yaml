@@ -1,0 +1,14 @@
+# second part of the round-2 control job: the first part (r2-fuzz_control, 1,164 CPU-s) was stopped after 20 minutes to fix the seek_scaled
+# cost accounting of fuzz_control (PROGRESS decision 52); same corpus directory, libFuzzer -seed=4, the rest of the 5,400 CPU-s budget.
+- name: r2b-fuzz_control
+  harness: fuzz_control
+  rev: head-patched
+  arm: r2
+  rep: 3
+  cpu_s: 4236
+  budget_s: 13308
+  seeds:
+  - data/merged/r2/fuzz_control
+  corpus: data/corpora/r2/3/fuzz_control
+  extra:
+  - -seed=4

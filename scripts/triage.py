@@ -6,6 +6,8 @@
   python scripts/triage.py known RUN               replay one input per key on the 0.6.6 build, then on head: "still crashes" decides
                                                    whether a key is an already fixed bug (may be named) or still open (private only)
   python scripts/triage.py minimize RUN            -minimize_crash on one input per crash state (not the already-fixed ones), key checked afterwards
+  python scripts/triage.py slow RUN                SPEC 5.7 step 7: replay the timeout and out-of-memory states of RUN on the plain build (native speed, 120 s) and the OOM ones
+                                                   with a 4 GB rss limit, write private/triage/RUN/slow.csv (finishes = slow input, does not = hang)
   python scripts/triage.py probe HARNESS FILE KEY REV   exit 0 if FILE crashes the build of REV with crash key KEY (used by bisect_fix.sh)
   python scripts/triage.py keyof HARNESS FILE REV       print the crash key of FILE on the build of REV
 
@@ -440,6 +442,43 @@ def minimize(run, max_total_time=120):
     account_cpu(f"minimize-{run}", ru0)
 
 
+def slow(run, limit_s=120):
+    """SPEC 5.7 step 7. A timeout under ASan+libFuzzer (10 s) is not a hang by itself: ASan makes this emulator about 20x slower. Replay each state's
+    representative on the plain build (no instrumentation) with a 120 s limit: finishing = a slow input, with its native running time; not finishing = a hang.
+    An out-of-memory state is replayed on the fuzz build with -rss_limit_mb=4096 (and no malloc limit): if it then passes the allocation was the ASan/libFuzzer
+    limit, if it still fails the input asks for more than 4 GB. Output (private): private/triage/RUN/slow.csv."""
+    ru0 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    base = os.path.join(ROOT, "private", "triage", run)
+    rows = [r for r in csv.DictReader(open(os.path.join(base, "known.csv"))) if r["class"] in ("slow-or-hang", "unbounded-allocation")]
+
+    def one(r, core):
+        h, f = r["harness"], r["representative"]
+        out = dict(key=r["key"], cls=r["class"], harness=h, size=os.path.getsize(f))
+        t0 = time.time()
+        if r["class"] == "slow-or-hang":
+            p = None
+            try:
+                p = subprocess.run(["taskset", "-c", str(core), binary("head", h, "plain"), f], capture_output=True, timeout=limit_s,
+                                   env=dict(os.environ, FUZZ_NO_CLAMP=os.environ.get("FUZZ_NO_CLAMP", "")))
+                out.update(plain_finished=1, plain_rc=p.returncode)
+            except subprocess.TimeoutExpired:
+                out.update(plain_finished=0, plain_rc="")
+            out["plain_seconds"] = round(time.time() - t0, 2)
+        else:
+            cmd = ["taskset", "-c", str(core), binary("head", h), "-runs=1", "-timeout=60", "-rss_limit_mb=4096", "-malloc_limit_mb=4096", f]
+            p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=sanitizer_env(False), timeout=300)
+            out.update(rss4g_rc=p.returncode, rss4g_kind=parse_report(p.stderr)["kind"], rss4g_seconds=round(time.time() - t0, 2))
+        return out
+    res = run_parallel(rows, one)
+    keys = ["key", "cls", "harness", "size", "plain_finished", "plain_rc", "plain_seconds", "rss4g_rc", "rss4g_kind", "rss4g_seconds"]
+    with open(os.path.join(base, "slow.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, keys)
+        w.writeheader()
+        w.writerows(sorted(res, key=lambda x: x["key"]))
+    print(f"{len(res)} slow or oom states replayed -> {base}/slow.csv")
+    account_cpu(f"slow-{run}", ru0)
+
+
 def keyof(harness, fpath, rev):
     """Print the crash key (or 'none') of one file on the build of REV. bisect_fix.sh takes the key from here."""
     rp, _ = replay(rev, harness, fpath, CORES[0], symbolize=True)
@@ -458,6 +497,7 @@ if __name__ == "__main__":
     k = sub.add_parser("known"); k.add_argument("run")
     p = sub.add_parser("probe"); [p.add_argument(x) for x in ("harness", "file", "key", "rev")]
     mn = sub.add_parser("minimize"); mn.add_argument("run")
+    sl = sub.add_parser("slow"); sl.add_argument("run")
     kk = sub.add_parser("keyof"); [kk.add_argument(x) for x in ("harness", "file", "rev")]
     a = ap.parse_args()
     if a.cmd == "scan":
@@ -466,6 +506,8 @@ if __name__ == "__main__":
         known(a.run)
     elif a.cmd == "minimize":
         minimize(a.run)
+    elif a.cmd == "slow":
+        slow(a.run)
     elif a.cmd == "keyof":
         keyof(a.harness, a.file, a.rev)
     else:
