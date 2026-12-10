@@ -41,7 +41,7 @@ FIELDS = ["job", "harness", "arm", "rep", "start", "wall_s", "user_s", "sys_s", 
 CORES = [8, 9, 10, 11, 12]           # the project's own cores; nothing else may be used
 if os.environ.get("OSSF_CORES"):     # a subset of them, for a second queue that fills cores the first queue no longer uses (never a core outside 8-12)
     CORES = [c for c in map(int, os.environ["OSSF_CORES"].split(",")) if c in CORES]
-CAP_H = 38.0                          # versions.env CPU_HARD_CAP_H (brief limit 40)
+CAP_H = 38.0                          # versions.env CPU_HARD_CAP_H (the planned limit is 40)
 RATIO_OK = (0.8, 1.05)
 
 # symbolize=0: fork mode restarts a child after every finding; symbolizing each report costs more than the run itself on a harness
@@ -191,7 +191,7 @@ def run(jobs_file):
             os.makedirs(corpus, exist_ok=True)
             logf = os.path.join(ROOT, "logs", "jobs", job["name"] + ".log")
             env = dict(os.environ, **ENV, TMPDIR=os.path.join(ROOT, "data", "tmp"),
-                       ASAN_SYMBOLIZER_PATH=os.path.expanduser("~/miniconda3/envs/swecy/bin/llvm-symbolizer"))
+                       ASAN_SYMBOLIZER_PATH=os.environ.get("LLVM_SYMBOLIZER") or os.path.expanduser(os.environ.get("E", "~/miniconda3/envs/swecy") + "/bin/llvm-symbolizer"))
             env.update({k: str(v) for k, v in job.get("env", {}).items()})
             load1 = open("/proc/loadavg").read().split()[0]
             f = open(logf, "w")

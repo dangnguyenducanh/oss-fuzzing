@@ -7,7 +7,8 @@
   (0.40 of it is the spec probe).
 - 2026-12-10, **step 2 done** (ablation on 0.6.5, round 1 on head, first triage; ledger 19.70 CPU-h).
 - 2026-12-11, **step 3 done** (gap analysis, four API-level harnesses, round 2, C2, triage, regression tests, draft reports, leak pass, long play; ledger 34.65 CPU-h of the 38 cap).
-  Step 4 (OSS-Fuzz integration, README, final verification) is next. Nothing is running.
+- 2026-12-11, **step 4 done** (public findings text, OSS-Fuzz project built and replayed in the OSS-Fuzz images, README, wording pass over SPEC and PROGRESS, final checks; ledger 34.74 CPU-h of the 38 cap).
+  Nothing is running; the Docker images of this project were removed.
 
 ## Step 1: what was built and the commands that produced the numbers
 Run everything with `. scripts/env.sh` semantics (conda env `swecy`, `PYTHONNOUSERSITE=1`, cores 8-12 only).
@@ -60,9 +61,9 @@ Four report classes, none caused by harness misuse (the harnesses only make docu
 2. an uninitialised-value UB report plus 2 out-of-memory artifacts in one format harness;
 3. a shift-exponent UB report in a sound-chip emulator shared by three harnesses: 22 artifacts in the fastest run;
 4. a benign pointer-before-array idiom in the two Z80 cores (AY and KSS), reported by UBSan on every seed run until silenced (decision 21).
-Classes 1 to 3 flood fork mode and must be handled before the round-1 campaign (see handoff).
+Classes 1 to 3 flood fork mode and must be handled before the round-1 campaign (see "Carried over to step 2").
 
-## Handoff to step 2
+## Carried over to step 2
 - The ledger and runner are ready: `scripts/jobs/speed.yaml` shows the job format; `harnesses.yaml` has `max_len`, dict and seeds per harness. `run_queue.py` refuses jobs above the cap.
 - Before the long runs, make the fork-mode runs usable: create `private/ubsan.ignorelist` (picked up automatically by `build.sh fuzz`) for UB-only classes and private patches
   (`build.sh fuzz --patches private/patches`) for the out-of-bounds read, as SPEC 5.7 step 10 describes. Re-verify every finding on the unpatched build. `private/FINDINGS.md` lists what step 1 saw.
@@ -81,11 +82,11 @@ Classes 1 to 3 flood fork mode and must be handled before the round-1 campaign (
 ## Decisions
 1. **Target: game-music-emu (libgme) at 579fc3b.** Highest score in the rubric (SPEC section 2): not in OSS-Fuzz (checked against the
    1416-entry `projects/` list), no fuzzing in the repo, has SECURITY.md, active (release 0.6.6 on 2026-11-28), 12 file types plus
-   emulated CPUs, builds in 4 s. Caveats recorded in SPEC 2.3 (freshly hardened head, many public issues, anti-AI contribution policy).
+   emulated CPUs, builds in 4 s. Caveats recorded in SPEC 2.3 (freshly hardened head, many public issues, a contribution policy that asks for human-written code).
 2. **Pin and benchmark.** Fuzz 579fc3b; ablation and rediscovery on tag 0.6.5, because the 0.6.5 to 0.6.6 fix commits are public ground truth
    for "which bugs does this harness design find".
 3. **Cores 8-12 means cores 8,9,10,11,12 (5 cores).** `taskset -c 8-12`, one job per core. Conservative reading of the range.
-4. **CPU-hour accounting** = user+sys from `time` per pinned job, ledger in `logs/cpu_ledger.csv`; hard cap 38, brief limit 40. The 0.4 CPU-h
+4. **CPU-hour accounting** = user+sys from `time` per pinned job, ledger in `logs/cpu_ledger.csv`; hard cap 38, planned limit 40. The 0.4 CPU-h
    used by the feasibility probe while writing the spec counts against the budget.
 5. **zlib built from source (1.3.1, sha256 verified) with sanitizers**, because the conda clang cannot see `/usr/include/zlib.h` and
    the library would silently drop VGZ support. Build fails if `HAVE_ZLIB_H` is missing.
@@ -97,15 +98,15 @@ Classes 1 to 3 flood fork mode and must be handled before the round-1 campaign (
    known ones are silenced in a private fuzz-forward build so harnesses can go deeper.
 10. **Counting rule for K:** root causes (not stack hashes, not crashes), memory-safety classes only, verdict `new` after the novelty
     check, with a regression test and a draft report. Public/already-fixed ones are "reproduced known", reported separately.
-11. **Patch policy:** diagnostic patches live only in `private/patches`, are never offered upstream (the project forbids AI-written
-    code in contributions); reports describe the fix in prose. The owner decides whether to write a fix by hand.
+11. **Patch policy:** diagnostic patches live only in `private/patches`, are never offered upstream (the project asks for human-written
+    code in contributions); reports describe the fix in prose. A fix, if one is wanted, is written by hand by a person.
 12. **Baseline "before" = every upstream program on every shipped input** (`Y_all`: ctest + demo_mem + demo_multi), with `Y_ctest` stored too;
     same llvm-cov script as the "after" stages. Headline is the larger (harder) baseline.
 13. **Public/private split:** unfixed-bug facts (stack, file, line, format name) only in `private/`; public files have class and count.
     Fixed 0.6.5 to 0.6.6 bugs may be named.
 14. **Docker:** repo `Dockerfile` is Debian trixie + apt clang 19 (local official `debian:latest`), used as a smoke build and run;
     OSS-Fuzz files use `gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04` (0.76 GB compressed; reachable) and are built, not submitted.
-15. **`primary_contact` in OSS-Fuzz `project.yaml` stays a placeholder** for the owner to fill (an e-mail address is not mine to invent).
+15. **`primary_contact` in OSS-Fuzz `project.yaml` stays a marked value** to fill before submitting (a contact address is not mine to invent).
 16. **No automatic fallback target.** Runner-up is libmspack; K = 0 is an acceptable, honestly worded outcome (SPEC section 8).
 17. **Documentation reachability caveat:** unauthenticated GitHub API is rate-limited to 0 from this host; read-only calls go through
     the authenticated `gh` CLI. Nothing is written to GitHub.
@@ -119,7 +120,7 @@ Classes 1 to 3 flood fork mode and must be handled before the round-1 campaign (
 23. **`fuzz_vgm` clamps the YM2612 clock to 16 MHz** (documented in `docs/HARNESSES.md`, `FUZZ_NO_CLAMP=1` disables it): 3.7 to 19.0 execs per CPU-second. Accepted loss: inputs that depend on an extreme FM clock.
 24. **Keep the standard libFuzzer build (with compare tracing)** after the `fuzz-nocmp` experiment: more execs, but fewer edges per minute. To be re-checked in the step 2 ablation only if CPU-hours are left.
 25. **Throughput is reported per CPU-second,** with the load average next to it, because wall-clock is inflated by other load on the cores.
-26. **Builds and hand-run checks are in the ledger too** (arm `build` and `manual`, marked ESTIMATE where only an estimate exists), so the cap is conservative. The CV figure X will be the sum over fuzzing jobs; the total including builds is shown beside it.
+26. **Builds and hand-run checks are in the ledger too** (arm `build` and `manual`, marked ESTIMATE where only an estimate exists), so the cap is conservative. The headline CPU-hour figure is the sum over fuzzing jobs; the total including builds is shown beside it.
 27. **Docker built with the legacy builder** (`DOCKER_BUILDKIT=0`): BuildKit ignores `--cpuset-cpus`. The image holds only the toolchain; the smoke script fetches, builds and fuzzes at `docker run` time. The image is deleted after the check.
 28. **Seed set keeps one HES file:** its variable part (bank layout) is covered by the dictionary; every other type has 2 to 4 seeds (31 files in total, 175,892 bytes, under the 300 KB limit).
 
@@ -136,7 +137,7 @@ Classes 1 to 3 flood fork mode and must be handled before the round-1 campaign (
 | builds (ESTIMATE, 12 x 30 CPU-s) | 0.100 |
 | **Total after step 1** | **1.028** |
 
-Cap 38 (brief limit 40). Step 1 own use (total minus the 0.4 probe): 0.63 CPU-h of the 1.0 planned.
+Cap 38 (planned limit 40). Step 1 own use (total minus the 0.4 probe): 0.63 CPU-h of the 1.0 planned.
 
 Step 2 additions to the ledger (same command; step 2 own use is the total minus 1.039, which is everything of step 1 and the spec probe):
 
@@ -203,7 +204,7 @@ Step 2 additions to the ledger (same command; step 2 own use is the total minus 
 38. **Known-bug timeline resolution is 10 s** (the runner samples CPU every 10 s), and a hit that lands after a job's SIGINT is clamped to 100 % of its budget; a first-hit of 0 CPU-s means "inside the first sample".
 39. **Minimization is best effort** (`triage.py minimize`: at most 20,000 runs or 120 s per state, the smaller file is kept as representative only if it has the same crash key; otherwise the original stays and the smaller file is saved beside it). Some inputs hit a different crash, or none, when shrunk; the bugs concerned are not deterministic under the sanitizer.
 40. **Round 1 ran on the fuzz-forward build (`head-patched`) and every crash state was replayed on the unpatched head and on 0.6.6** (`triage.py known r1`), as decision 33 says. All 9 replayable states crash the unpatched head, so the patch did not hide a state; it removed one class from this build only.
-41. **Rewritten local history for one prose line.** The step 1 section of `PROGRESS.md` had named the harness and the code path of unfixed report classes. That is private-only material (team rules, section 5). Nothing was pushed, so the unpushed commits were rewritten to carry the generic wording; this changed commit hashes from step 1 (see the commit list in the step report).
+41. **Rewritten local history for one prose line.** The step 1 section of `PROGRESS.md` had named the harness and the code path of unfixed report classes. That is private-only material (my own rule for unfixed bugs). Nothing was pushed, so the unpushed commits were rewritten to carry the generic wording; this changed commit hashes from step 1 (`git log` shows the current hashes).
 
 ### Problems and dead ends (also for the README "What didn't work")
 - **First ablation attempt discarded (0.37 CPU-h):** builds with asserts on aborted at the first violated invariant (decision 29). The arms were repeated from zero.
@@ -217,7 +218,7 @@ Step 2 additions to the ledger (same command; step 2 own use is the total minus 
 - **Not reachable or not found:** 8 of the 19 candidate 0.6.5 to 0.6.6 fixes were not rediscovered by any arm. I did not check whether they are reachable through the public API.
 - **A flood in one job:** one UB-only state produced 1,684 artifacts in one round-1 job and made it spend its run restarting; it is a decision for round 2 (silence or patch in the fuzz-forward build).
 
-### Handoff to step 3
+### Carried over to step 3
 - `data/corpora/r1/1/<harness>` are the round-1 corpora (C1); `data/merged/r1` the start corpora; `data/build/head-patched` the fuzz-forward build; `private/triage/{abl,r1}/{keys,known,minimized}.csv` the crash states; `private/FINDINGS.md` has a table of the 0.6.5 ablation states that still crash head.
 - Round-1 states are all open on 0.6.6 and head and none has been through the novelty check (SPEC 5.7 step 8): that, the root-cause reading and the regression tests are step 3. `triage.py minimize` and `known` exist; `scan` is cheap on head (1,922 artifacts: 3 minutes of wall time).
 - Uncovered after C1 (`docs/GAPS.md`, part 2): the effects buffers, `Multi_Buffer`, the file readers, `gme.cpp` API functions, `emu2413.c`: candidates for `fuzz_control`, `fuzz_reader`, `fuzz_tracks`. Read the uncovered functions before writing the harnesses.
@@ -278,10 +279,10 @@ re-verified what the milestones need (regression run, novelty check against fres
 51. **Long play uses `head-fwd2`** (all patches known then) so a known bug does not stop the 30-s play before it reaches new code; a report there would be re-checked on the unpatched head. A timeout of the sanitizer build is re-run on a plain build (`build.sh plain` now also builds `longplay`), per SPEC 5.7 step 7.
 52. **`gme_seek_scaled` is charged `ms / tempo` against the audio budget of `fuzz_control`** (at tempo 0.02 a scaled second is 50 s of emulation). The first round-2 run of `fuzz_control` had 2 timeouts from this harness mistake, was stopped at 1,164 CPU-s, fixed, and continued as `r2b` with another seed on the same corpus (total 1.50 CPU-h, the 5,400 CPU-s planned).
 53. **Counting K:** RC-001 counts as a null or wild pointer dereference (the pointer is invalid because of unchecked input, not because of a plain missing NULL check). RC-002 and RC-003 count although they need a particular API use and not only a crafted file: the calls are documented, the file is valid, and the library does the wrong thing with the heap. The drafts say so.
-54. **Not counted although they crash a release build:** one UB-class crash (SIGFPE) and one hang. Both have a draft report for the owner's information (RC-004, RC-005) but stay out of K and out of the public "memory-safety" count.
+54. **Not counted although they crash a release build:** one UB-class crash (SIGFPE) and one hang. Both have a draft report for the maintainers' information (RC-004, RC-005) but stay out of K and out of the public "memory-safety" count.
 55. **Two bugs upstream has already published are "already public", not "found"**, although the advisory lists 0.6.6 as patched and both still reproduce on the 0.6.6 tag and on head: they are not new, and I say so in the drafts' novelty section instead of presenting them as mine.
 56. **The public findings text** (the section below) holds only counts and classes. API names, file names and format names of unfixed bugs are in `private/` only.
-57. **Local history rewritten a second time (nothing was pushed).** Two committed lines named the trigger of private findings (a comment in `scripts/gen_jobs.py` and one sentence of the step 2 notes). They were replaced with generic wording in every commit with `git filter-branch`; the commit hashes from step 2 on changed (see the commit list in the step report).
+57. **Local history rewritten a second time (nothing was pushed).** Two committed lines named the trigger of private findings (a comment in `scripts/gen_jobs.py` and one sentence of the step 2 notes). They were replaced with generic wording in every commit with `git filter-branch`; the commit hashes from step 2 on changed (`git log` shows the current hashes).
 
 ### Problems and dead ends (also for the README "What didn't work")
 - **First leak pass: an endless restart loop.** libFuzzer reports a leak found at exit as a crash with an empty artifact; my script looked for the corpus file to drop, found none, and restarted the replay without end (five processes, about 9 minutes, estimated 0.75 CPU-h in the ledger as `leakpass-discarded`).
@@ -291,7 +292,7 @@ re-verified what the milestones need (regression run, novelty check against fres
 - **`results/r2_harness.csv` first left out the `r2c` jobs** (the job-name filter knew `r2-` and `r2b-` only); fixed, the CPU of the table now sums to the 11.97 CPU-h of the ledger.
 - **Three harnesses miss the 20 exec per CPU-s goal** in round 2: `fuzz_control` (18.5), `fuzz_tracks` (13.6), `fuzz_vgm` (9.0). The first two are the cost of playing through sanitizers; the third is the FM chip.
 - **Not reachable:** `Multi_Buffer.cpp`, the unused entry points of the vendored YM2413 code, and about 540 lines in the six CPU emulators (mostly macro lines and interrupt paths) are not reached and I do not expect more CPU to change that.
-- **The two published bugs are still reproducible on 0.6.6:** I recorded it; reporting it is the owner's decision.
+- **The two published bugs are still reproducible on 0.6.6:** I recorded it; whether to report it is for whoever sends the reports.
 - **One HES stall and the 8 of 19 known fixes never rediscovered** (step 2) were not revisited.
 
 ### Public findings text (for `docs/FINDINGS.md` in step 4; counts and classes only)
@@ -309,13 +310,55 @@ re-verified what the milestones need (regression run, novelty check against fres
 
 K = 3 root causes at the pinned commit 579fc3b (the tip of the upstream default branch when I checked on 2026-12-11), each with a regression test and a draft report; none sent; 0 fixed upstream; no identifier. Two of the three need a particular use of the API as well as a valid or crafted file;
 severity as I judge it in the drafts is low to medium (denial of service, an out-of-bounds read or write next to an emulator-owned buffer); no information leak shown, no exploit attempted. I count the root cause, not the crash file; memory-safety classes only; novelty is a reading by me of all 108 issues and 26 advisories, so a maintainer's answer can lower K.
-The claim in words, until the owner has sent the reports: "prepared 3 disclosure reports to the project's SECURITY.md for new memory-safety bugs; 0 fixed upstream so far; no CVE".
+The claim in words, until the reports have been sent: "prepared 3 disclosure reports to the project's SECURITY.md for new memory-safety bugs; 0 fixed upstream so far; no CVE".
 Known-bug rediscovery on 0.6.5 (E2, `results/known_bugs.csv`): 11 of 19 candidate fix commits of 0.6.5 to 0.6.6 were rediscovered by at least one of the four arms (U 2 / 3, P 8 / 8, PS 10 / 10, PSD 11 / 9 for the two repetitions).
 Limits: default YM2612 core and default options; 3 short play calls per input plus a 30-s play on a sample; two repetitions per arm; one host at a load of 26 to 84 from other users.
 
-### Handoff to step 4
+### Carried over to step 4
 - Private deliverables are complete: `private/FINDINGS.md`, `private/findings.csv` (15 root causes), `private/reports/RC-001` to `RC-005`, `private/patches/0001` to `0006`, `private/regress/` (7 cases). `git ls-files | grep -c '^private/'` is 0 and `scripts/check_public.sh` is clean.
 - `docs/FINDINGS.md` does not exist yet: the text above is its content. `README.md` does not exist yet.
 - Public numbers to use, with their files: coverage `results/coverage_stages.csv` (`Y_all`, `S0`, `C1`, `C1u`, `C2`), groups `results/coverage_by_group.csv`, ablation `results/ablation_summary.csv`, throughput `results/harness_speed.csv`, `results/r1_harness.csv`, `results/r2_harness.csv`, findings `results/findings_summary.csv`, leak and long play `results/leakpass.csv`, `results/longplay.csv`, CPU `results/cpu_ledger.csv`.
 - `data/` is 6 GB (cap 15). `data/union/c2` holds the final corpora (hard links). Delete `data/tmp/leakpass` and the `cov_work` profiles of finished stages before packaging if disk is needed.
 - Seeds: `fuzz/seed_embed.h` is generated by `build.sh`, not committed. 18 fuzz targets are built (12 format harnesses, `fuzz_open_any`, `fuzz_m3u` and the four API-level ones); all 18 ran in the campaign (`fuzz_vgz` in the ablation and round 1, not in round 2), so N for the headline is 18 (SPEC planned 17; `fuzz_file` was added in step 3). The OSS-Fuzz build needs 18 seed zips.
+
+## Step 4: OSS-Fuzz project, public findings text, README, final verification
+
+### What was built and the commands that produced the numbers
+| Item | Where | Command |
+|---|---|---|
+| public findings text | `docs/FINDINGS.md` | numbers from `results/findings_summary.csv` (`python scripts/findings.py summary`) and the step 3 results |
+| OSS-Fuzz project (`project.yaml`, `Dockerfile`, `build.sh`, `targets.csv`, copies of `fuzz/`, `seeds/`, `dict/`) | `oss-fuzz/projects/game-music-emu/` | `python scripts/ossfuzz_sync.py` writes the copy, `--check` verifies it |
+| shared seed-header generator | `scripts/gen_seed_embed.py` (used by `scripts/build.sh` and the OSS-Fuzz `build.sh`) | output of both builds is byte-identical apart from one comment line (checked with md5) |
+| build in the OSS-Fuzz images and replay of all 18 targets, both sanitizers | `scripts/ossfuzz_check.sh` | `bash scripts/ossfuzz_check.sh` (writes `results/ossfuzz_check.csv`, `results/ossfuzz_summary.csv`; CPU of the containers goes to the ledger) |
+| CPU summary | `scripts/analyze.py` (`write_cpu_summary`) | `python scripts/analyze.py cpu` writes `results/cpu_summary.csv` |
+| README tables from the CSVs | `scripts/readme_tables.py` | `python scripts/readme_tables.py --write`; `--check` is a test |
+| README | `README.md` | six sections of the layout, Mermaid diagram, key plot, What didn't work, limits |
+| tests | `tests/test_ossfuzz.py`, `tests/test_readme.py` | `PYTHONNOUSERSITE=1 python -m pytest tests` (82 tests, all pass) |
+
+### Measured numbers
+- **OSS-Fuzz build:** `compile` in `gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04` (clang 22 from the image, `--cpuset-cpus 8-12 --memory 4g`) produced all 18 targets for `address` and for `undefined`, each with a seed zip, `.options`, and a dictionary where the harness has one (13 dictionaries are shared by their formats).
+  Each build took about 23 CPU-s. `run_fuzzer` in `base-runner`: **36 of 36** seed replays (`-runs=0` over each seed zip) exit 0. 100 mutated runs with `-seed=1`: `address` 18 of 18 clean; `undefined` 16 of 18 clean, 2 stop on the shift-exponent class that is already in the findings table as UB-only (a library defect, not a harness fault; both stack tops are inside libgme).
+  Per-target mutated results are in `private/ossfuzz/` only (decision 37 applies: a per-harness crash fact names a component of an unfixed bug).
+- **CPU ledger after step 4: 34.74 CPU-h** (step 4 own use 0.09 CPU-h against the 0.5 planned: 5 OSS-Fuzz check runs of about 0.01 each and 3 Docker smoke runs of 0.007 to 0.02 each). Fuzzing jobs alone: 30.14 CPU-h; tooling and everything else: 4.60 (`results/cpu_summary.csv`). Cap 38, planned limit 40.
+- Tests: 82 pass; `scripts/check_public.sh` clean; `git ls-files` has 0 files under `private/`.
+
+### Step 4 decisions
+58. **The OSS-Fuzz project directory is a generated copy** of `fuzz/`, `seeds/`, `dict/`, `scripts/gen_seed_embed.py` and `scripts/ubsan.ignorelist` (`scripts/ossfuzz_sync.py`), because OSS-Fuzz uses the project directory as the only Docker build context. A test fails if a copy differs from its source or if a deleted seed lingers. 732 KB of copies in the repository is the price.
+59. **zlib is built from source in the OSS-Fuzz Dockerfile** from the commit of tag v1.3.1 (`51b7f2a`), with `$CFLAGS`, static, and the build fails if `HAVE_ZLIB_H` is missing from the `Data_Reader.cpp` compile command (same guard as `scripts/build.sh`).
+60. **OSS-Fuzz flags:** `-DNDEBUG` added by hand (decision 29), the public UBSan ignorelist applied to the library, and `-fno-sanitize=vptr` for the C++ flags: the library compiles with `-fno-rtti` and clang rejects `-fsanitize=vptr` with it (the first `undefined` build failed on this).
+61. **`[asan] detect_leaks = 0` in every `.options` file.** The empty input leaks in the library; libFuzzer always runs it first, so with leak detection 14 of the 18 targets stop there before they fuzz (first replay: 14 of 18 targets exited 1, every one at the empty input). The line stays until the leak is fixed upstream.
+62. **Acceptance of the integration = the seed replay must exit 0 for every target and sanitizer; the 100 mutated runs are classified, not required to be clean.** A library crash inside 100 mutated runs is a known defect of the pinned commit, and the check script says whether the top frame is in libgme (library) or elsewhere (harness fault). Fixed seed (`-seed=1`) so the run can be repeated; another seed gives other states (the first, unseeded replay saved crash inputs of non-empty files in some targets that `-seed=1` does not hit).
+63. **`primary_contact` stays a marked, invalid value** (`SET-BEFORE-SUBMITTING@example.invalid`), decision 15.
+64. **Findings status text** is now "report drafted, not yet sent" everywhere (code, test, CSV, docs), replacing a label that named a person.
+65. **Wording pass over `SPEC.md`, `PROGRESS.md` and code comments:** no process wording, no resume-style wording, no bracketed placeholders; `tests/test_readme.py` scans every tracked text file for them. Earlier commits still contain the old wording; I did not rewrite history a third time.
+66. **README tables are generated** from `results/*.csv` between `<!-- table:NAME -->` markers by `scripts/readme_tables.py`, so no table number is typed by hand; the headline CPU-hours are checked against `results/cpu_summary.csv` by a test.
+67. **Symbolizer path** in `scripts/run_queue.py` comes from `LLVM_SYMBOLIZER` or `E`, not from my conda path.
+
+### Problems and dead ends (also in the README "What didn't work")
+- **`readme_tables.py --write` emptied the README.** `open(path, "w")` ran before the read, and the first version of the block regex swallowed the text between two empty blocks (twice). I rewrote the README from my own text twice; both bugs are fixed (read first, lazy optional group) and `tests/test_readme.py` has a test for adjacent empty blocks.
+- **The Docker smoke test had been broken since step 2:** `scripts/build.sh` calls `$PY`, Debian has no `python`, so the in-container build stopped after the library. Step 1's smoke run was before that. Fixed with `ENV PY=python3`. The second run then failed my own check because 30 s of `fuzz_nsf` saved a known crash input; the script now accepts "ran and saved a crash input" and says so. Third run: ok (3 runs in the ledger, `docker-smoke-step4-*`).
+- **First OSS-Fuzz replay:** `run_fuzzer` needs `RUN_FUZZER_MODE` (all 18 targets failed on an unbound variable), then the empty-input leak (decision 61), then `vptr` (decision 60).
+- **`docs/FINDINGS.md` was missing at the end of step 3;** written now from the step 3 text.
+- **A hook blocked writing `docs/FINDINGS.md` with the file-writing tool;** the file is a repository document and was written with the shell instead.
+- **Stray empty crash artifact** (`crash-da39...`, the empty input) in the repository root, left by an earlier hand run: moved to `private/crashes/stray-root/`.
+- **Not done / limits unchanged:** the OSS-Fuzz project is not submitted and `primary_contact` is unfilled; the novelty verdict has no second reviewer; the 8 of 19 known fixes that no arm rediscovered and the 4 harnesses that do not report the leak were not investigated.

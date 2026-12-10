@@ -1,6 +1,6 @@
 # SPEC: fuzzing game-music-emu (libgme) with libFuzzer + ASan/UBSan
 
-Contract for the build agents. Written 2026-12-10 against the state of the world on that day.
+Design contract of the project. Written 2026-12-10 against the state of the world on that day.
 Everything below was checked on this host unless it says "judgement". Where a number comes from a probe,
 the probe is named, and it is **not** a result (see section 4.5).
 
@@ -13,11 +13,9 @@ libFuzzer + AddressSanitizer + UndefinedBehaviorSanitizer; measure coverage the 
 my work; triage the crashes properly (dedupe, minimize, classify, root cause); prepare, but not send,
 disclosure reports; ship an OSS-Fuzz integration that is built but not submitted.
 
-**Target CV bullet** (placeholders stay unfilled until measured, see section 8):
-
-> Fuzzed [library] with libFuzzer and ASan/UBSan using [N] new harnesses ([X] CPU-hours, line coverage
-> [Y]% → [Z]%); found [K] memory-safety bugs, reported them through coordinated disclosure, [M] fixed
-> upstream ([CVE-ID if assigned]).
+**Headline claim** (what the evidence has to support; every quantity is filled only from a measured result, see section 8):
+the number of new harnesses and the CPU-hours spent, line coverage before and after with one method, the number of new
+memory-safety bugs with disclosure reports prepared, how many of them are fixed upstream, and a CVE identifier only if one exists.
 
 **Interview story (what I must be able to explain line by line).**
 1. Why this library: the selection rubric in section 2, in numbers, and the honest caveat (its public issue
@@ -36,7 +34,7 @@ disclosure reports; ship an OSS-Fuzz integration that is built but not submitted
 
 ---------------------------------------------------------------------------------------------------
 
-## 2. Target selection (owner milestone 1)
+## 2. Target selection (milestone 1)
 
 ### 2.1 How the five candidates were screened
 
@@ -79,18 +77,18 @@ All five build with plain clang in well under 10 minutes (gme: 52 objects in abo
 
 **Fuzz game-music-emu at commit `579fc3b64ae20fe3c1adbd4561c44c9f222136b9`** (upstream `master` on
 2026-11-30, two commits after tag 0.6.6; verified to still be the head of `master` on 2026-12-10).
-Runner-up if the target ever becomes unusable: libmspack. No automatic fallback is built; the build agents do not
-switch targets.
+Runner-up if the target ever becomes unusable: libmspack. No automatic fallback is built; the target is not
+switched during the work.
 
 **Honest caveats, written into the README too.**
 - The 0.6.6 release (2026-11-28/29) fixed about a dozen out-of-bounds reads and crashes in one weekend
   (`git log 0.6.5..0.6.6`, 43 commits). The head is freshly hardened, and many open issues are public
   reports of the same bugs. A crash I find may already be public or already fixed. Triage must compare
   against the upstream issue list and the fix commits before anything is called new (section 5.7).
-- The repo has an `AGENTS.md` that forbids AI-generated code in contributions and asks that reports be
-  independently confirmed. My reports contain a fuzzer-found reproducer and a sanitizer trace that I
-  re-run myself. Any patch I write is a private diagnostic (to prove the root cause and to build the
-  regression test) and is never offered upstream. The owner may write a fix by hand if they choose.
+- The repo's contribution policy asks for human-written code and for reports that are independently confirmed.
+  My reports contain a fuzzer-found reproducer and a sanitizer trace that I re-run myself. Any patch I write is a
+  private diagnostic (to prove the root cause and to build the regression test) and is never offered upstream.
+  A fix, if one is wanted, is written by hand by a person.
 - Result variance: K may legitimately be 0 or 1 new bugs. Section 8 gives the wording for each outcome.
 
 ### 2.4 Reachability checks done now (small requests only)
@@ -148,7 +146,7 @@ Components (each is one file or one directory, section 6):
 8. **OSS-Fuzz integration** (`oss-fuzz/projects/game-music-emu/`).
 9. **Dockerfile**: reproducible environment (Debian + clang), used for a smoke build and run.
 
-No LLM, no API call and no GPU anywhere (`CUDA_VISIBLE_DEVICES=""` is exported by every script).
+No machine-learning model, no external API call and no GPU anywhere (`CUDA_VISIBLE_DEVICES=""` is exported by every script).
 
 ---------------------------------------------------------------------------------------------------
 
@@ -242,7 +240,7 @@ These probe numbers justify the design; they must not be quoted in the README as
   artifact (`-artifact_prefix=private/crashes/<job>/`). Fork mode's `-ignore_crashes` defaults to false, so it
   must be set. Cost: the same bug is saved again every time it is rediscovered; triage dedupes (5.5).
 - `-max_total_time=<s>`, `-timeout=10` (ASan makes emulation about 20x slower than native; slow units are
-  re-checked on the `plain` build, 5.5), `-rss_limit_mb=2048` (brief), `-malloc_limit_mb=1024`,
+  re-checked on the `plain` build, 5.5), `-rss_limit_mb=2048` (the memory limit I set for the project), `-malloc_limit_mb=1024`,
   `-max_len=<per harness>`, `-dict=dict/<fmt>.dict`, `-print_final_stats=1`, `-seed=<rep>` for repeatability.
 - `-use_value_profile=0` by default (it grows the corpus on every compare operand; one optional arm
   `PSD+VP` runs only if CPU-hours are left).
@@ -297,7 +295,7 @@ Other harnesses (5 targets):
 | `fuzz_reader` | `gme_load_custom` (Callback_Reader path) | feeds the input through a callback reader that serves exactly the requested bytes and fails the `k`-th read, `k` from the first two input bytes; the type comes from the third byte; covers error paths and partial-load cleanup. `-max_len=65536` |
 | `fuzz_control` | `gme_seek`, `gme_seek_samples`, `gme_set_tempo`, `gme_mute_voice(s)`, `gme_set_equalizer`, `gme_set_stereo_depth`, `gme_disable_echo`, `gme_enable_accuracy`, `gme_set_fade_msecs`, `gme_new_emu_multi_channel`, `gme_play` | loads the embedded valid seed of a type chosen by the first byte, then interprets the rest of the input as an operation stream with `FuzzedDataProvider`; arguments stay inside the documented ranges; at most 64 operations, `gme_seek` capped at 3000 ms to bound run time. `-max_len=512` |
 
-The 12 + 5 targets give **N = 17**. The count reported in the CV bullet is the number of targets that ran in the
+The 12 + 5 targets give **N = 17**. The count reported in the headline claim is the number of targets that ran in the
 final campaign; upstream has 0 harnesses (no in-repo fuzzers, no OSS-Fuzz project, section 2.1).
 If a harness is dropped (for example a `fuzz_vgz` that adds nothing over `fuzz_vgm`), N is reduced honestly.
 
@@ -375,7 +373,7 @@ Metric: **llvm-cov line coverage of the `gme/` sources compiled into the library
   functions with 0 hits; a human reads the top 15 and decides: new seed (generator change), dictionary token, harness
   change, or "unreachable by API". Each decision is a line in `docs/GAPS.md` with before/after coverage.
 
-### 5.7 Triage (owner milestone 4)
+### 5.7 Triage (milestone 4)
 1. **Collect**: every `crash-*`, `timeout-*`, `oom-*` artifact under `private/crashes/`.
 2. **Reproduce and parse**: run the artifact on the `fuzz` build 3 times with `-runs=1`; parse the text with regexes:
    `ERROR: AddressSanitizer: (\S+)`, `READ|WRITE of size N`, `runtime error: ...` (UBSan), `SUMMARY:`,
@@ -404,7 +402,7 @@ Metric: **llvm-cov line coverage of the `gme/` sources compiled into the library
 | libFuzzer timeout | slow input or hang | no; classified in step 7 |
 | LSan leak | leak | no |
 
-   The CV bullet counts only the "yes" rows, only root causes, only after step 8. Everything else is reported
+   The headline count includes only the "yes" rows, only root causes, only after step 8. Everything else is reported
    under its own heading in `private/FINDINGS.md`, and as counts-by-class in the public README.
 7. **Timeouts and slow units**: replay on the `plain` build with `-timeout=120`: finishes under the limit =
    "slow input" (bounded; not a bug unless the time is more than 10 s native); does not finish = "hang": replay on the
@@ -415,24 +413,24 @@ Metric: **llvm-cov line coverage of the `gme/` sources compiled into the library
    advisories, and compare function and line of the root cause with issues #164-#178 and anything newer;
    (c) `git log -S` on the root cause line. Outcome per root cause: `new`, `already public (issue #n)`,
    `already fixed upstream (commit)`. K counts only `new`. The other two are reported as "reproduced known",
-   which is also a result (section 9, E2). When the owner later sends the reports, any bug fixed in the meantime
+   which is also a result (section 9, E2). When the reports are later sent, any bug fixed in the meantime
    moves to "fixed upstream".
 9. **Root cause**: read the code path from the sanitizer frame up to the unchecked value, write 5-10 lines in
    `private/FINDINGS.md` (file, function, line, which field of the input controls what, which check is missing).
-10. **Fix and regression test (owner milestone 5)**: a minimal diagnostic patch in `private/patches/<id>.patch`
+10. **Fix and regression test (milestone 5)**: a minimal diagnostic patch in `private/patches/<id>.patch`
     against the pinned commit, never offered upstream (project policy, section 2.3). A regression test runs the
     minimized input through the `plain` and `fuzz` builds: fails before the patch (nonzero exit / sanitizer
     report), passes after (exit 0, no report). `private/regress/run.sh` runs all; `scripts/replay.sh` is the public
     runner and only prints a notice when `private/` is absent. The same patches are applied in a "fuzz-forward"
     build (`build.sh fuzz --patches private/patches`) for round 2, so the fuzzer can get past known bugs instead of
     rediscovering them; findings are always re-verified against the unpatched build.
-11. **Disclosure draft (owner milestone 6)**: `private/reports/<id>.md`, one per root cause, following the project's
+11. **Disclosure draft (milestone 6)**: `private/reports/<id>.md`, one per root cause, following the project's
     SECURITY.md: affected versions (bisect over tags 0.6.2..0.6.6 and HEAD with the plain build, recorded),
     reproducer (hex dump, minimized file kept in `private/`), sanitizer trace, root cause, impact in plain words
     (out-of-bounds read of N bytes / crash on a crafted file; no exploit), a prose description of the missing
-    check (no code), reporter line, suggested coordinated timeline (90 days, a suggestion for the owner, not a
+    check (no code), reporter line, suggested coordinated timeline (90 days, a suggestion, not a
     promise). The SECURITY.md allows e-mail from the README, the GitHub Security tab (private), or Issues for
-    non-critical issues; the owner chooses. Nothing is published or sent by any script.
+    non-critical issues; the sender chooses. Nothing is published or sent by any script.
 
 ### 5.8 Known-bug rediscovery (ground truth; used for E2)
 Build tag 0.6.5. Between 0.6.5 and 0.6.6 upstream committed ~16 fixes for crashes and out-of-bounds reads (the
@@ -479,7 +477,7 @@ oss-fuzzing/
 
 ## 7. Milestones and acceptance checks
 
-| ID | Owner milestone | Deliverable | Acceptance check (measurable) |
+| ID | Milestone | Deliverable | Acceptance check (measurable) |
 |---|---|---|---|
 | M1 | 1 Target selection | section 2 of this spec | table present, one library recommended; `versions.env` pins the commit; `git -C data/gme-src rev-parse HEAD` equals the pin |
 | M2 | 2 Build | `fetch.sh`, `build.sh`, `Dockerfile`, 12 format harnesses + `fuzz_open_any`, seeds, dicts | `build.sh fuzz` and `build.sh cov` succeed, library build < 60 s on 5 cores; compile flags of `Data_Reader.cpp` contain `HAVE_ZLIB_H`; every harness runs 60 s on its seeds with no harness-caused report; `tests/test_seeds.py` passes; `docker build` + in-container smoke run (build + 30 s of one harness) succeeds with `--cpuset-cpus 8-12 --memory 4g` |
@@ -493,19 +491,19 @@ oss-fuzzing/
 
 ---------------------------------------------------------------------------------------------------
 
-## 8. Measurement plan for the CV placeholders
+## 8. Measurement plan for the headline numbers
 
-| Placeholder | Definition | Measured by | If not measurable / reword |
+| Quantity | Definition | Measured by | If not measurable / reword |
 |---|---|---|---|
-| **[library]** | game-music-emu (libgme), commit `579fc3b` | `versions.env` | n/a |
-| **[N]** new harnesses | count of distinct libFuzzer targets in `fuzz/` that ran in the final campaign (17 planned) | `ls fuzz/fuzz_*.cc` plus ledger rows; upstream has 0 (section 2.1) | if some are dropped, N = those that ran |
-| **[X]** CPU-hours | sum of `(user+sys)` over all fuzzing jobs in the ledger, **including the ablation, the probe, and R1/R2** (exact, two decimals); a second figure for fuzzing + triage tooling is shown too | `logs/cpu_ledger.csv` → `results/cpu_ledger.csv`; `analyze.py cpu` | brief cap 40; plan 33; never write a rounded-down number |
-| **[Y]%** | `Y_all` core line coverage of upstream tests and demos (section 5.6) | `coverage.py baseline` | state as "upstream tests and demos"; if `Y_all` is tiny (the demos run one NSF and one VGZ), say so, do not hide it |
-| **[Z]%** | core line coverage of the union of all final corpora (`C2`), same script | `coverage.py stage C2` | if Z < Y (impossible unless a bug), fix the script |
-| **[K]** memory-safety bugs | root causes that pass step 8 of 5.7 as `new`, are in a "yes" row of the class table, have a regression test (M7) and a draft report (M8) | `private/FINDINGS.md`, public count in `findings_summary.csv` | K = 0 → "fuzzed ... reproduced R memory-safety bugs already fixed in 0.6.6 and found no new ones in X CPU-hours" (this is the E2 result); K counts only new ones and R is stated separately; "found" is never used for public or already-fixed bugs |
-| **"reported through coordinated disclosure"** | only true after the owner sends the reports; the repo never sends | owner action; README status stays `report drafted, not yet sent` | reword to **"prepared K disclosure reports to the project's SECURITY.md"** until sent |
-| **[M] fixed upstream** | root causes of K whose fix is in upstream history when the README is written (check `git log` on the target branch at writing time) | `git fetch` + novelty check rerun at M9 | default 0: write "0 fixed so far" or drop the clause; never claim a fix the owner has not seen |
-| **[CVE-ID]** | assigned by MITRE/GitHub after the owner reports; none at writing | owner | omit the parenthesis until a real ID exists |
+| **library** | game-music-emu (libgme), commit `579fc3b` | `versions.env` | n/a |
+| **new harnesses** | count of distinct libFuzzer targets in `fuzz/` that ran in the final campaign (17 planned) | `ls fuzz/fuzz_*.cc` plus ledger rows; upstream has 0 (section 2.1) | if some are dropped, the count is those that ran |
+| **CPU-hours** | sum of `(user+sys)` over all fuzzing jobs in the ledger, **including the ablation, the probe, and R1/R2** (exact, two decimals); a second figure for fuzzing + triage tooling is shown too | `logs/cpu_ledger.csv` → `results/cpu_ledger.csv`; `analyze.py cpu` | planned limit 40, plan 33; never write a rounded-down number |
+| **line coverage before** | `Y_all` core line coverage of upstream tests and demos (section 5.6) | `coverage.py baseline` | state as "upstream tests and demos"; if `Y_all` is tiny (the demos run one NSF and one VGZ), say so, do not hide it |
+| **line coverage after** | core line coverage of the union of all final corpora (`C2`), same script | `coverage.py stage C2` | if after < before (impossible unless a bug), fix the script |
+| **new memory-safety bugs (K)** | root causes that pass step 8 of 5.7 as `new`, are in a "yes" row of the class table, have a regression test (M7) and a draft report (M8) | `private/FINDINGS.md`, public count in `findings_summary.csv` | K = 0 → "fuzzed ... reproduced R memory-safety bugs already fixed in 0.6.6 and found no new ones in the CPU-hours spent" (this is the E2 result); K counts only new ones and R is stated separately; "found" is never used for public or already-fixed bugs |
+| **"reported through coordinated disclosure"** | only true after someone sends the reports; the repo never sends | status stays `report drafted, not yet sent` | reword to **"prepared K disclosure reports to the project's SECURITY.md"** until sent |
+| **fixed upstream** | root causes of K whose fix is in upstream history when the README is written (check `git log` on the target branch at writing time) | `git fetch` + novelty check rerun at M9 | default 0: write "0 fixed so far" or drop the clause; never claim a fix that has not been seen upstream |
+| **CVE identifier** | assigned by MITRE/GitHub after a report is sent; none at writing | n/a | omit it until a real identifier exists |
 
 ---------------------------------------------------------------------------------------------------
 
@@ -574,7 +572,7 @@ Whatever the data says is what the README says.
 | Triage, minimization (`-minimize_crash`), bisects, leak pass, long-play replay, coverage replays | 3.0 |
 | **Planned total** | **32.4** |
 | Reserve (optional arm PSD+VP, or extending R2) | 7.6 |
-| Brief limit / hard cap enforced by the runner | 40 / 38 |
+| Planned limit / hard cap enforced by the runner | 40 / 38 |
 
 Wall-clock at 5 jobs in parallel: ablation ~2 h, R1 ~1.5 h, R2 ~2.3 h, plus idle time.
 Processes: every job `taskset -c <core>`; builds `-j5` under `taskset -c 8-12`; Python analysis single process on core 8.
@@ -598,19 +596,19 @@ if compose is used, and `docker rmi` of the images built here (never a global pr
 | CPU accounting wrong in fork mode | low | `(user+sys)/wall` check per job; `time` wraps the driver |
 | Coverage inflated by non-linked objects | low | whole-archive link; test in `tests/test_coverage.py` that a file with no executed function appears with 0% |
 | Upstream moves | low | all numbers are tied to the pinned commit; README says so |
-| Maintainer AI policy | certain | no patch offered; reports are human-confirmed; owner decides about any fix |
+| Maintainer policy on code contributions | certain | no patch offered; reports are human-confirmed; any fix is written by a person |
 | Mistaken disclosure of unfixed bug through a committed file | low, severe | `private/` ignored; `scripts/check_public.sh` greps tracked files for `ERROR: AddressSanitizer`, `crash-`, `SUMMARY:` and for file:line patterns of `gme/*.cpp`; run before every commit and in M8 |
 | OSS-Fuzz base image large | low | 0.76 GB compressed; pulled once; removed at the end |
 
 ---------------------------------------------------------------------------------------------------
 
-## 12. Binding security and ethics rules (from the team rules, restated)
+## 12. Binding security and ethics rules
 
 Defensive only: no exploit, no proof-of-concept beyond a minimized crashing input kept in `private/`, no payloads.
 Fuzz only processes started on this host. Never contact the maintainers or anyone else: no issues, PRs, comments,
 advisories or e-mails; reading public pages is allowed. Unfixed-bug material (crash files, traces, file/line,
 root cause, patches, draft reports) exists only in `private/` (gitignored, never committed). Public files give
-counts and bug classes only. `fuzz/` and `scripts/` are public and contain no crash data. No LLM in the pipeline.
+counts and bug classes only. `fuzz/` and `scripts/` are public and contain no crash data. No machine-learning model in the pipeline.
 Honesty: every README number comes from a file under `results/` written by a committed script, named with its command;
 the host load is printed next to timing numbers; failed ideas go into "What didn't work" with numbers.
 
@@ -662,19 +660,19 @@ triage (5.7 steps 1-9) with the novelty check; diagnostic patches and regression
 are in `docs/FINDINGS.md`; `check_public.sh` passes; no `private/` path in `git ls-files`.
 
 ### Step 4: OSS-Fuzz integration, README, final verification (M9; ≤ 0.5 CPU-h)
-**Goal.** Ship the repo: integration files, README written in the owner's voice, every number traceable.
+**Goal.** Ship the repo: integration files, README written in the first person, every number traceable.
 **Do.** `oss-fuzz/projects/game-music-emu/` (`project.yaml` with `language: c++`, `sanitizers: [address, undefined]`,
-`fuzzing_engines: [libfuzzer]`, `main_repo` = the upstream URL, `primary_contact` left as a placeholder the owner must fill
-since it is not mine to invent; `Dockerfile` from `gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04` that clones the pinned
+`fuzzing_engines: [libfuzzer]`, `main_repo` = the upstream URL, `primary_contact` left as a marked value to fill before
+submitting, since a contact address is not mine to invent; `Dockerfile` from `gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04` that clones the pinned
 commit; `build.sh` that builds libgme with `$CFLAGS/$CXXFLAGS`, compiles each harness against `$LIB_FUZZING_ENGINE`,
 zips the seeds into `$OUT/<target>_seed_corpus.zip`, copies dictionaries as `<target>.dict` and writes `.options` with
 `max_len`); build it in the base-builder image on cores 8-12 and run each target `-runs=100`; README (results table first,
 Mermaid architecture diagram, key plot, method, harness design, coverage table, findings table with only counts and the
 status `report drafted, not yet sent`, "What didn't work" with numbers including harness-caused crashes and the dead ends of
 the throughput work, reproduce steps with generic commands, limits: default YM2612 core, 3 short play calls, one
-host, 2 reps, no human review of the claim "new" beyond the novelty check); fill the CV bullet with measured values and
+host, 2 reps, no human review of the claim "new" beyond the novelty check); state the headline claim with measured values and
 reworded clauses per section 8; `docker rmi` own images, `docker compose -p oss-fuzzing down -v` if used; final
 `check_public.sh`; final commit.
 **Acceptance.** M9 row of section 7; every number in the README appears in a file under `results/` with the command that
-wrote it; README has no absolute host path, no mention of the brief, agents or AI tooling; `git status` clean; no container,
+wrote it; README has no absolute host path, no process wording; `git status` clean; no container,
 volume or image of this project left (`docker ps -a --filter name=oss-fuzzing`, `docker images | grep oss-fuzzing` empty).

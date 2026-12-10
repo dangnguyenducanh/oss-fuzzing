@@ -60,6 +60,27 @@ def cmd_cpu(_):
     for k, v in sorted(by.items()):
         print(f"{k:14s} {v:8.3f} CPU-h")
     print(f"{'TOTAL':14s} {sum(by.values()):8.3f} CPU-h")
+    write_cpu_summary(by)
+
+
+# Ledger arms that are libFuzzer runs (the feasibility probe, speed runs, the compare-tracing experiment, the ablation including the
+# discarded first attempt, round 1 and round 2). Everything else is tooling: builds, triage replays, coverage replays, bisects, merges,
+# the leak pass, long play, hand runs and the OSS-Fuzz check. The headline CPU-hours are the fuzzing sum; the total is shown beside it.
+FUZZING_ARMS = ("probe", "speed", "speed2", "speed3", "speed4", "t1", "t1p", "cmp-fuzz", "cmp-fuzz-nocmp",
+                "abl-U", "abl-P", "abl-PS", "abl-PSD", "abl-discarded", "r1", "r2")
+
+
+def write_cpu_summary(by):
+    fuzzing = sum(v for k, v in by.items() if k in FUZZING_ARMS)
+    total = sum(by.values())
+    rows = [("fuzzing_jobs", fuzzing), ("tooling", total - fuzzing), ("total", total),
+            ("ablation_kept_arms", sum(by.get(a, 0) for a in ("abl-U", "abl-P", "abl-PS", "abl-PSD"))),
+            ("round_1", by.get("r1", 0)), ("round_2", by.get("r2", 0))]
+    with open(os.path.join(ROOT, "results", "cpu_summary.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["item", "cpu_h"])
+        w.writerows((k, f"{v:.2f}") for k, v in rows)
+    print(f"fuzzing jobs {fuzzing:.2f} CPU-h, tooling {total - fuzzing:.2f}, total {total:.2f} (results/cpu_summary.csv)")
 
 
 def seed_replay_ms(harness, flavour="fuzz", repeats=5):

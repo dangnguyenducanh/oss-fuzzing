@@ -14,6 +14,6 @@ COPY scripts ./scripts
 COPY fuzz ./fuzz
 COPY seeds ./seeds
 COPY dict ./dict
-# E=/usr: scripts/env.sh then picks /usr/bin/clang, the distro llvm-symbolizer, and so on.
-ENV E=/usr CC=clang CXX=clang++ LLVM_SYMBOLIZER=/usr/bin/llvm-symbolizer
+# E=/usr: scripts/env.sh then picks /usr/bin/clang, the distro llvm-symbolizer, and so on; Debian has python3 but no `python`, hence PY.
+ENV E=/usr CC=clang CXX=clang++ PY=python3 LLVM_SYMBOLIZER=/usr/bin/llvm-symbolizer
 ENTRYPOINT ["bash", "scripts/docker_smoke.sh"]

@@ -114,6 +114,17 @@ first violated invariant, which is a denial of service in debug builds only, and
 reached. Several of the 0.6.6 fixes replaced an assert with a real check ("Even at release builds!"). A 5-minute ablation run with
 asserts on spent most of its time restarting after `SIGABRT` on one of them, so the runs were discarded and repeated with `NDEBUG`.
 
+## The OSS-Fuzz build
+
+`oss-fuzz/projects/game-music-emu/build.sh` compiles the same 18 targets against the library built with OSS-Fuzz's own flags
+(`$CFLAGS`, `$CXXFLAGS`, `$LIB_FUZZING_ENGINE`). Differences from `scripts/build.sh`, all deliberate: `-DNDEBUG` is added by hand
+(OSS-Fuzz's flags do not carry it); zlib 1.3.1 is built from source with the same flags; the public UBSan ignorelist is passed to
+the library; `-fno-sanitize=vptr` is added to the C++ flags, because the library compiles with `-fno-rtti` and clang refuses the
+combination; seed zips are flattened copies of `seeds/`; every `.options` file has `max_len` and `[asan] detect_leaks = 0`, because
+the empty input leaks in the library (README, "What didn't work") and libFuzzer always runs it first. The directory is a generated
+copy of `fuzz/`, `seeds/` and `dict/` (`scripts/ossfuzz_sync.py`; `tests/test_ossfuzz.py` fails if it drifts), because OSS-Fuzz
+uses the project directory as the only Docker build context.
+
 ## Seeds and dictionaries
 
 `scripts/gen_seeds.py` builds 2-4 valid, playable files per type from the header structs in `gme/*_Emu.h` at the pinned

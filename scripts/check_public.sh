@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run before every commit: fail if anything that belongs in private/ would be published.
-# Checks the files git would commit (tracked + untracked-but-not-ignored). See SPEC 11 and TEAM RULES section 5.
+# Checks the files git would commit (tracked + untracked-but-not-ignored). See SPEC 11 and 12.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 bad=0
