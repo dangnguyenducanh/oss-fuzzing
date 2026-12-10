@@ -135,7 +135,52 @@ Classes 1 to 3 flood fork mode and must be handled before the round-1 campaign (
 
 Cap 38 (brief limit 40). Step 1 own use (total minus the 0.4 probe): 0.63 CPU-h of the 1.0 planned.
 
-## Step 2 (ablation and round 1): decisions made so far
+Step 2 additions to the ledger (same command; step 2 own use is the total minus 1.039, which is everything of step 1 and the spec probe):
+
+| Item | CPU-h |
+|---|---|
+| First ablation attempt with asserts on (discarded, decision 29) | 0.364 |
+| Ablation arms U, P, PS, PSD, two repetitions each (8 x about 1.25) | 10.027 |
+| Triage replays of the ablation (scan, known, minimize) | 0.459 |
+| 22 bisects over 0.6.5..0.6.6 (build and probe per step) | 0.597 |
+| Snapshot coverage replays (32), marginal-harness replays (24), baselines and C1 | 0.186 |
+| Merge of the round-1 start corpora | 0.217 |
+| Round 1, 14 jobs | 6.602 |
+| Triage replays of round 1 (scan, known, minimize) | 0.208 |
+| **Total after step 2** | **19.700** |
+
+## Step 2: ablation on 0.6.5, round 1 on head, first triage
+
+### What was built and the commands that produced the numbers
+| Item | Where | Command |
+|---|---|---|
+| job files | `scripts/gen_jobs.py`, `scripts/jobs/{ablation,r1}.yaml` | `python scripts/gen_jobs.py ablation` / `r1` |
+| ablation runs (arms U, P, PS, PSD x 2 reps, tag 0.6.5, 4,500 CPU-s per arm and rep) | `scripts/run_queue.py` | `python scripts/run_queue.py scripts/jobs/ablation.yaml` |
+| snapshot coverage at 25/50/75/100 % of each job's CPU | `scripts/ablation.py coverage` | `results/ablation.csv`, rows `abl-*` in `results/coverage_stages.csv` |
+| triage of 42,795 ablation artifacts | `scripts/triage.py scan abl abl-`, `known abl`, `minimize abl` | `results/triage_abl.csv` (class and arm counts only) |
+| known-bug rediscovery by `git bisect` over 0.6.5..0.6.6 | `scripts/ablation.py rediscovery` (`scripts/bisect_fix.sh`) | `results/known_bugs.csv`, `known_bugs_timeline.csv`, `known_bug_candidates.csv` |
+| ablation tables, figure | `scripts/analyze.py ablation`, `ablation_harness`; `scripts/plot.py` | `results/ablation_summary.csv`, `ablation_by_harness.csv`, `fig_coverage_vs_cpu.png` |
+| marginal lines per harness (one corpus left out) | `scripts/marginal.py` | `results/marginal_harness.csv` |
+| start corpora of round 1 | `scripts/merge_corpora.py r1` | `data/merged/r1/` (not committed) |
+| round 1 (14 jobs, 6.60 CPU-h) | `scripts/run_queue.py scripts/jobs/r1.yaml` | `results/r1_harness.csv` (`analyze.py r1`) |
+| C1 coverage, baselines recomputed | `scripts/coverage.py stage C1 data/corpora/r1/1 --rev head --cpu-h 6.6` | `results/coverage_stages.csv`, `coverage_by_file.csv`, `coverage_by_group.csv` (`analyze.py groups`) |
+| triage of round 1 | `scripts/triage.py scan r1 r1-`, `known r1`, `minimize r1` | `results/triage_r1.csv` (class counts only) |
+| reading of the ablation and round 1 | `docs/GAPS.md` | |
+| tests | `tests/` | `PYTHONNOUSERSITE=1 python -m pytest tests` (57 tests, all pass) |
+
+### Measured numbers (every one is in a CSV under `results/`; details and caveats in `docs/GAPS.md`)
+- **Ablation, core line coverage at 1.25 CPU-h per arm, rep 1 / rep 2** (0.6.5, 18,949 core lines): U 21.38 / 21.70 %, P 47.93 / 48.76 %, PS 78.19 / 74.48 %, PSD 78.55 / 74.28 %.
+  References on 0.6.5: upstream tests and demos 19.96 %, generated seeds replayed once 46.61 %. Equal CPU per arm: every arm and rep between 1.2501 and 1.2672 CPU-h (the largest, 1.38 %, is one job that overshot after SIGINT, see Problems).
+- **H1 confirmed** (per-format harnesses vs one generic harness: 21.5 % vs 48.3 % with no seeds, known bugs found 2-3 vs 8 of 19 candidates). **H2:** seeds add 26 to 30 points; dictionaries add +0.36 and -0.20 points, inside the 3.7 point gap between repetitions, so no effect is claimed.
+  **H3:** the arms saved 5,600 to 8,200 crash artifacts each (U: 71 and 123), about one per 0.5 to 0.8 CPU-s; 42,795 artifacts reduced to 36 crash states (30 replayable).
+- **Rediscovery:** 11 of the 19 candidate fix commits of 0.6.5..0.6.6 were rediscovered by at least one arm; per arm and rep: U 2 / 3, P 8 / 8, PS 10 / 10, PSD 11 / 9. The seeds I generated reproduce one fixed bug with no mutation.
+- **`fuzz_vgz`:** leaving its corpus out of the PSD snapshots removes 21 and 14 core lines (0.11 and 0.07 points); `fuzz_vgm` 34 and 58. It got 720 CPU-s in round 1 (decision 35).
+- **Round 1:** 6.60 CPU-h on 14 harnesses; **C1 = 87.20 % core lines** (17,073 of 19,579), 76.6 % functions, 90.34 % regions, against `Y_all` 19.42 % and `S0` 49.62 % on the same head and the same script. 12 of 14 harnesses grew by less than 1 % in the last quarter of their job.
+- **Findings, class counts only:** round 1 on head: 17 crash states (9 replayable: 1 out-of-bounds read, 1 UB with a memory effect, 3 UB-only, 3 slow inputs, 1 out-of-memory; the other 8 of the 17 are one group that did not reproduce and 7 groups of unreplayed timeouts and out-of-memory artifacts; `results/triage_r1.csv`); all 9 still crash 0.6.6 and head; none has had the novelty check. The ablation (0.6.5) had 30 replayable states, of which 21 no longer crash 0.6.6 (public fixed bugs) and 9 crash 0.6.6 and head too.
+  Whether any is new is step 3's job. Details only in `private/FINDINGS.md` and `private/triage/`.
+- **CPU ledger after step 2: 19.70 CPU-h** (step 2 own use 18.66 against 17 planned, +9.8 %): the four arms 10.03, round 1 6.60, the discarded first ablation attempt 0.36, triage replays 0.67, merge 0.22, bisects 0.6, coverage and marginal replays 0.19. Cap 38.
+
+### Step 2 decisions
 29. **All flavours are built with `-DNDEBUG`.** The first ablation attempt (5 min, 5 jobs, 0.37 CPU-h, ledger rows `abl-*-discarded`) ran on builds with asserts on: libgme aborted
     (SIGABRT) at the first violated invariant and the memory error behind the assert was never reached, while several 0.6.6 fixes replaced exactly such asserts with real checks.
     CMake's own Release/RelWithDebInfo builds define `NDEBUG`, so that is what users run. The outputs were moved to `data/discarded_ablation_run0/` and the arms were re-run from zero.
@@ -145,3 +190,33 @@ Cap 38 (brief limit 40). Step 1 own use (total minus the 0.4 probe): 0.63 CPU-h 
 32. **Same private UBSan ignorelist on the 0.6.5 and HEAD builds** (two UB-only classes, described in private/FINDINGS.md): a UB-only class that is not a memory-safety bug must not stop fork mode in one arm and not in another.
     Nothing else is silenced, so the AY and VGM bounds bugs fixed in 0.6.6 stay visible to all arms (they are the ground truth of experiment E2).
 33. **Fuzz-forward build for round 1:** HEAD fuzzing uses `data/build/head-patched` (private diagnostic patch for the out-of-bounds read, never public, never offered upstream). Every crash found there is re-verified on the unpatched `head` build and on 0.6.6 by `triage.py known`.
+
+34. **The coverage replay drops corpus files that crash the cov build** (`scripts/coverage.py replay_dir`): the cov build has no sanitizer, so a file that is harmless under ASan's allocator layout (an uninitialised read) can SEGV there and killed the first
+    `ablation.py coverage` run. The crashing file is removed from a hard-linked working copy and counted (`excluded_inputs`: 0 to 2 per ablation snapshot, 0 for C1); the real corpus is never touched.
+35. **`fuzz_vgz` gets 720 CPU-s in round 1 (a third of the large harnesses) and nothing in round 2**, from the marginal-lines measurement (`scripts/marginal.py`): its corpus adds 0.07 to 0.11 points over the other format harnesses and it runs at 10 to 14 exec per CPU-second.
+36. **Round 1 budgets** (CPU-s): nine large harnesses 2,160 (0.6 CPU-h) each, NSFE, SP2 and `fuzz_open_any` 1,080, VGZ 720, M3U 360; start corpora = both PSD repetitions plus seeds merged with `-merge=1` on the head build; `fuzz_open_any` starts from both arm-U corpora plus every seed directory (R1 is about coverage, not the U arm).
+37. **Public CSVs carry no per-harness counts of artifacts, crash states or slow units** (the `artifacts_saved` column was removed from the step 1 speed and lever tables): naming the harness of a crash class names the component of an unfixed bug. Class counts by arm are in `results/triage_*.csv`; per-harness crash numbers stay in `private/triage/`.
+    For the same reason the step 1 prose above no longer says which harness showed which report class.
+38. **Known-bug timeline resolution is 10 s** (the runner samples CPU every 10 s), and a hit that lands after a job's SIGINT is clamped to 100 % of its budget; a first-hit of 0 CPU-s means "inside the first sample".
+39. **Minimization is best effort** (`triage.py minimize`: at most 20,000 runs or 120 s per state, the smaller file is kept as representative only if it has the same crash key; otherwise the original stays and the smaller file is saved beside it). Some inputs hit a different crash, or none, when shrunk; the bugs concerned are not deterministic under the sanitizer.
+40. **Round 1 ran on the fuzz-forward build (`head-patched`) and every crash state was replayed on the unpatched head and on 0.6.6** (`triage.py known r1`), as decision 33 says. All 9 replayable states crash the unpatched head, so the patch did not hide a state; it removed one class from this build only.
+41. **Rewritten local history for one prose line.** The step 1 section of `PROGRESS.md` had named the harness and the code path of unfixed report classes. That is private-only material (team rules, section 5). Nothing was pushed, so the unpushed commits were rewritten to carry the generic wording; this changed commit hashes from step 1 (see the commit list in the step report).
+
+### Problems and dead ends (also for the README "What didn't work")
+- **First ablation attempt discarded (0.37 CPU-h):** builds with asserts on aborted at the first violated invariant (decision 29). The arms were repeated from zero.
+- **The first `ablation.py coverage` run died** on a corpus file that crashes the sanitizer-free cov build (decision 34). A hand run by the earlier attempt left four crash files and a profile in the repo root (gitignored); they are now in `private/crashes/stray-root/`.
+- **Bugs in my own tools found on the way:** `triage.py scan` crashed because `harnesses.yaml` (a mapping) sits next to the job lists in `scripts/jobs/`; its `artifacts.csv` wrote the parsed report into the column meant for the repetition number (a key collision; fixed, the ablation scan was done before the fix, only that column is wrong);
+  the per-file coverage CSV was keyed by stage name only, so the 0.6.5 and head baselines overwrote each other (now has a `rev` column; every stage was recomputed and the numbers did not change); the known-bug step curve in the figure dropped hits that came a few CPU-seconds after SIGINT (clamped).
+- **One job overshot its CPU budget:** `abl-PS-r1-fuzz_vgz` was killed 90 s after the SIGINT (a slow VGZ unit kept the fork child busy), left no `TIME` line, and was accounted by hand from the last `/proc` reading: 464 s instead of 409 s (+13 % on that job, +1.4 % on the PS arm). The runner now does this automatically and says so in the ledger note.
+- **`(user+sys)/wall` was 0.55 to 0.82 in round 1** (spec check 0.8 to 1.05) because other users' processes shared cores 8 to 12 (host load 26 to 84 on 24 cores). The ledger counts CPU consumed; each such row says "core shared with other load". Wall-clock numbers are not used anywhere.
+- **Heavy host load made round 1 take 3 hours of wall time for 6.6 CPU-h.** Nothing about the results depends on wall time.
+- **Dictionaries did not help** (decision above, `docs/GAPS.md`). **One HES repetition stalled** at 388 edges against 825 in the other repetition: it follows `-seed=2` in both PS and PSD, cause not found.
+- **Not reachable or not found:** 8 of the 19 candidate 0.6.5 to 0.6.6 fixes were not rediscovered by any arm. I did not check whether they are reachable through the public API.
+- **A flood in one job:** one UB-only state produced 1,684 artifacts in one round-1 job and made it spend its run restarting; it is a decision for round 2 (silence or patch in the fuzz-forward build).
+
+### Handoff to step 3
+- `data/corpora/r1/1/<harness>` are the round-1 corpora (C1); `data/merged/r1` the start corpora; `data/build/head-patched` the fuzz-forward build; `private/triage/{abl,r1}/{keys,known,minimized}.csv` the crash states; `private/FINDINGS.md` has a table of the 0.6.5 ablation states that still crash head.
+- Round-1 states are all open on 0.6.6 and head and none has been through the novelty check (SPEC 5.7 step 8): that, the root-cause reading and the regression tests are step 3. `triage.py minimize` and `known` exist; `scan` is cheap on head (1,922 artifacts: 3 minutes of wall time).
+- Uncovered after C1 (`docs/GAPS.md`, part 2): the effects buffers, `Multi_Buffer`, the file readers, `gme.cpp` API functions, `emu2413.c`: candidates for `fuzz_control`, `fuzz_reader`, `fuzz_tracks`. Read the uncovered functions before writing the harnesses.
+- Silence or patch the one UB state that flooded a round-1 job before round 2, or its job restarts instead of fuzzing. The ablation and round 1 both used the same private ignorelist (two UB-only classes).
+- CPU: 19.70 CPU-h used; round 2 planned at 11 CPU-h plus 3 for triage, so about 33.7 CPU-h at the end, under the 38 cap.

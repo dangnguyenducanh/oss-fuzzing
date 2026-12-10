@@ -69,3 +69,60 @@ These numbers are lower bounds on a harness's value: a harness may reach a line 
 **Limits of this reading.** One build (0.6.5), two repetitions, a 1.25 CPU-h budget (about 7 CPU-minutes per format in P, PS and PSD), no significance test, coverage
 measured by replaying snapshots on a build without sanitizers (0 to 2 corpus files per snapshot crashed that build and were left out: column
 `excluded_inputs` of `results/ablation.csv`). Everything is tied to the default configuration (Nuked YM2612 core).
+
+## Part 2: round 1 on the pinned head (579fc3b)
+
+Setup: 14 jobs (`scripts/jobs/r1.yaml`, `python scripts/gen_jobs.py r1`), **6.60 CPU-h** in total (nine large harnesses 0.6 CPU-h each, NSFE, SP2 and `fuzz_open_any`
+0.3, `fuzz_vgz` 0.2, `fuzz_m3u` 0.1), run on the fuzz-forward build (a private diagnostic patch for one out-of-bounds read, PROGRESS decision 33) with the same private
+UBSan ignorelist as the ablation. Every job started from the corpora the PSD arm had built on 0.6.5 (both repetitions) plus its seeds, reduced with `-merge=1` on the head build
+(`python scripts/merge_corpora.py r1`; for example 2,902 files in, 1,239 kept for AY; 4,245 in, 1,837 kept for GBS; SP2 and M3U had no ablation corpus and
+started from their 2 and 3 seeds). So C1 includes what the 2.5 CPU-h PSD ablation learned; the CPU-hours column of Table 1 for C1 counts only the 6.60 CPU-h of round 1 and the
+README must say so. Per-harness numbers: `results/r1_harness.csv` (`python scripts/analyze.py r1`). Load average at job start 43 to 84.
+
+**Coverage, same llvm-cov method as the baseline** (`results/coverage_stages.csv`, head, core lines 19,579 in 106 files, whole-archive denominator):
+
+| Stage | core line % | core function % | core region % | what it is |
+|---|---|---|---|---|
+| `Y_ctest` | 10.13 | 19.26 | 6.66 | what `ctest` runs |
+| `Y_all` | 19.42 | 30.60 | 11.87 | ctest + `demo_mem` on `test.vgz` + `demo_multi` on `test.nsf` (the baseline "before") |
+| `S0` | 49.62 | 72.55 | 32.08 | the 31 generated seeds replayed once through the 12 format harnesses and `fuzz_m3u`, no fuzzing |
+| `C1` | **87.20** (17,073 lines) | 76.60 | 90.34 | corpora at the end of round 1 (0 files had to be left out of the replay) |
+
+(These replace the head figures in the step 1 notes of `PROGRESS.md`, which were measured before `-DNDEBUG`.) By file group (`results/coverage_by_group.csv`, `python scripts/analyze.py groups`;
+`gme/ext/emu2413.c` is counted under sound chips here, so this table is on core+ext, 20,553 lines):
+
+| Group | lines | `Y_all` % | `S0` % | `C1` % |
+|---|---|---|---|---|
+| sound chips and DSPs | 6,065 | 26.35 | 69.33 | 86.31 |
+| CPU emulators | 7,515 | 3.49 | 17.54 | 90.99 |
+| format loaders | 3,824 | 13.60 | 74.22 | 92.00 |
+| playlist (M3U) | 401 | 1.50 | 92.02 | 97.01 |
+| data readers | 276 | 51.09 | 47.10 | 47.83 |
+| core, buffers and public API | 2,472 | 51.58 | 58.29 | 64.72 |
+
+The step is large because of the CPU emulators: the seeds contain a valid program for each emulated CPU, but only mutation walks through the instruction set (17.5 % to 91.0 %).
+The number is a line count of a library that is mostly small emulators; it says nothing about how many bugs are left. I re-ran the stage computation twice (head and 0.6.5 baselines, S0, S0_11fmt, C1) and got
+identical numbers, which also caught a mistake in my own script: the per-file CSV had been keyed by stage name only, so the 0.6.5 and head baselines overwrote each other; it now has a `rev` column.
+
+**What round 1 did not reach (the input to step 3).** 2,506 core lines are still uncovered. The 15 files with the most missing lines (>= 40 each, `results/coverage_by_file.csv`, stage `C1`):
+`ext/emu2413.c` 335 (65.6 %), `Effects_Buffer.cpp` 202 (53.0 %), `Multi_Buffer.cpp` 153 (4.4 %), `Data_Reader.cpp` 144 (47.5 %), `Ym2612_Nuked.cpp` 124 (90.0 %), `gme.cpp` 123 (60.8 %),
+then the six CPU emulators (81 to 107 lines each, 89 to 92 %), `Music_Emu.cpp` 95, `Blip_Buffer.cpp` 90, `Vgm_Emu.cpp` 70. I have not read the code behind these numbers yet. The names suggest the stereo
+effects buffers (`gme_set_stereo_depth`, equaliser and effects settings: never called by the round-1 harnesses), the file and memory readers (`fuzz_reader`), and public API functions no harness calls
+(`fuzz_tracks`, `fuzz_control`); step 3 must confirm each by reading the uncovered functions before writing a harness.
+
+**What the corpora look like.** Final libFuzzer edge counts per harness are in `results/r1_harness.csv`. Throughput on head (exec per CPU-second over the whole job) is within a factor of two of the 60 s step 1 measurement for ten harnesses (for example AY 2,199 against 1,322, SPC 1,069 against 1,016,
+GBS 384 against 302) and lower for four: GYM 22 (39 in step 1), VGM 11.4 (19.0), VGZ 10.3 (13.8) and `fuzz_open_any` 18.5 (23). That is expected when the corpus is made of valid, deep inputs instead of the seeds. The spec goal of 20 per CPU-second is missed
+by those same four (the FM-bound, gzip-bound and generic harnesses), as in step 1.
+
+**Saturation.** Edge growth in the last quarter of each job (wall-clock fractions of the log, `logs/jobs/r1-*.log`) was under 1 % for 12 of 14 harnesses (for example SPC 894 to 896, GBS 1,193 to 1,193, SAP 839 to 840).
+Only `fuzz_m3u` (742 to 986) and `fuzz_open_any` (3,317 to 3,706) were still growing at the end. So more CPU on the same harnesses and the same seeds will mostly add executions, not coverage.
+
+**What round 1 found, by class only** (`results/triage_r1.csv`; stacks, harness names and files stay in `private/`): 21 stage-1 groups collapsed to 17 crash states: 1 out-of-bounds read (6 artifacts), 1 UB report with a memory effect
+(1,684 artifacts: it filled most of one harness's run, so that job spent its time restarting after the report, 1,799 crash artifacts in 1,080 CPU-s), 3 UB-only reports (17 artifacts), 3 slow-input states,
+1 out-of-memory state, 1 group that did not reproduce (24 artifacts, counted as flaky), and 7 groups of timeouts and out-of-memory artifacts that were counted but not replayed (184 artifacts; the cap is 3 replays per kind and job).
+All 9 replayable states still crash both 0.6.6 and the unpatched head, none was fixed upstream in the 0.6.5 to 0.6.6 range, and none has been through the novelty check (step 3). Of the 9, 5 were minimized with `-minimize_crash`
+and 3 kept their crash key; the others produce a different crash when shrunk, so the original stays the representative. The patched build produced **no** artifact for the harness whose bug the patch masks, in 4.75 million executions: that is the point
+of the fuzz-forward build, and also the reason the unpatched head has to be used to re-verify every finding.
+
+**Decisions for round 2 that follow from this part** (written here, executed in step 3): (1) the harness with the 1,684-artifact flood gets its reported state silenced or patched in the fuzz-forward build, otherwise round 2 repeats the
+restart loop; (2) the budget goes first to the four API-level harnesses of step 3, because the largest uncovered blocks are API-level, not parser-level; (3) the saturated parser harnesses get small budgets in round 2 (a fresh seed or dictionary change is a better use than time), `fuzz_m3u` and `fuzz_open_any` get more because they were still growing; (4) `fuzz_vgz` gets nothing more.
