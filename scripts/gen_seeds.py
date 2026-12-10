@@ -407,6 +407,57 @@ def m3u_playlist() -> bytes:
     return ("\r\n".join(lines) + "\r\n").encode()
 
 
+
+# ---------------------------------------------------------------- inputs of the API-level harnesses (round 2)
+# Layouts are documented at the top of fuzz/fuzz_tracks.cc, fuzz_reader.cc, fuzz_file.cc, fuzz_control.cc. Type indexes are those of
+# the table in fuzz/fmt_table.h (alphabetical: ay gbs gym hes kss nsf nsfe sap sp2 spc vgm vgz).
+FMT_INDEX = {n: i for i, n in enumerate("ay gbs gym hes kss nsf nsfe sap sp2 spc vgm vgz".split())}
+TRACK_INDEX = {"gym": 0, "spc": 1, "vgm": 2, "vgz": 3}      # fuzz_tracks keeps the types whose fixed track count is 1, in table order
+
+
+def tracks_input(fmt, files):
+    """[type][count-1][le16 sizes of all but the last file][files...]"""
+    out = bytes([TRACK_INDEX[fmt], len(files) - 1])
+    for f in files[:-1]:
+        out += le16(len(f))
+    return out + b"".join(files)
+
+
+def reader_input(fmt, data, fail_at=0, mode=0):
+    """[k][type][size mode][file]"""
+    return bytes([fail_at, FMT_INDEX[fmt], mode]) + data
+
+
+def file_input(fmt, data):
+    """[type index (13th value = a name with no known extension)][file]"""
+    return bytes([FMT_INDEX[fmt] if fmt else 12]) + data
+
+
+# fuzz_control operation stream. op numbers are those of the switch in fuzz_control.cc (opcode byte modulo 20); arguments are
+# little-endian and read by u8()/u16()/u32() in the order the case reads them.
+def op(code, *args):
+    """args are (value, width) pairs; a bare int is one byte."""
+    out = bytes([code])
+    for a in args:
+        v, w = a if isinstance(a, tuple) else (a, 1)
+        out += v.to_bytes(w, "little")
+    return out
+
+
+def control_input(seed_idx, opt, ops):
+    return bytes([seed_idx, opt]) + ops
+
+
+W2 = lambda v: (v, 2)
+CONTROL_OPS = {
+    # play, tempo, mute, stereo depth, equalizer, seek back and forth, fade, queries, track info, reload, play again
+    "mix": (op(1, W2(40)) + op(5, 200) + op(6, 0, 1) + op(9, 200) + op(8, 128, W2(32768)) + op(1, W2(20)) + op(2, W2(300)) + op(12, W2(100))
+            + op(15) + op(17, W2(0)) + op(2, W2(50)) + op(7, (1, 4)) + op(1, W2(64)) + op(16, 0) + op(19) + op(0, W2(0)) + op(1, W2(10))),
+    "seek": (op(1, W2(10)) + op(4, W2(800)) + op(3, W2(2000)) + op(2, W2(100)) + op(13, W2(50), W2(100)) + op(1, W2(90)) + op(10, 1)
+             + op(11, 1) + op(1, W2(30)) + op(14, 0) + op(18)),
+}
+
+
 # ---------------------------------------------------------------- main
 def build_all(src_gme: str):
     """Returns {relative path: bytes}."""
@@ -440,6 +491,30 @@ def build_all(src_gme: str):
     s["vgz/psg.bin"] = vgz(vgm_psg())
     s["vgz/genesis.bin"] = vgz(vgm_genesis())
     s["m3u/tags.bin"], s["m3u/playlist.bin"] = m3u_tags(), m3u_playlist()
+    # round-2 harness inputs: built from the seeds above, so they are valid at the start
+    gen = {k: v for k, v in s.items()}
+    s["tracks/gym1.bin"] = tracks_input("gym", [gen["gym/basic.bin"]])
+    s["tracks/gym2.bin"] = tracks_input("gym", [gen["gym/basic.bin"], gen["gym/headerless.bin"]])
+    s["tracks/spc1.bin"] = tracks_input("spc", [gen["spc/basic.bin"]])
+    s["tracks/vgm1.bin"] = tracks_input("vgm", [gen["vgm/genesis.bin"]])
+    s["tracks/vgm3.bin"] = tracks_input("vgm", [gen["vgm/psg.bin"], gen["vgm/genesis.bin"], gen["vgm/loop.bin"]])
+    s["tracks/vgz1.bin"] = tracks_input("vgz", [gen["vgz/genesis.bin"]])
+    for fmt, rel in (("ay", "ay/tracks2.bin"), ("gbs", "gbs/timer.bin"), ("gym", "gym/basic.bin"), ("hes", "hes/basic.bin"), ("kss", "kss/ext.bin"),
+                     ("nsf", "nsf/allchips.bin"), ("nsfe", "nsfe/tagged.bin"), ("sap", "sap/stereo.bin"), ("vgm", "vgm/genesis.bin")):
+        name = os.path.basename(os.path.dirname(rel))
+        s[f"reader/{name}.bin"] = reader_input(fmt, gen[rel])
+        s[f"file/{name}.bin"] = file_input(fmt, gen[rel])
+    s["reader/nsf_fail3.bin"] = reader_input("nsf", gen["nsf/basic.bin"], fail_at=3)
+    s["reader/gbs_short.bin"] = reader_input("gbs", gen["gbs/basic.bin"], mode=2)       # declared size is half the real one
+    s["reader/vgm_long.bin"] = reader_input("vgm", gen["vgm/psg.bin"], mode=1)          # declared size is one byte too many
+    s["file/vgz.bin"] = file_input("vgz", gen["vgz/genesis.bin"])
+    s["file/noext.bin"] = file_input(None, gen["nsf/basic.bin"])
+    for i, name in enumerate("nsf nsfe gbs ay hes kss sap gym spc vgm nsf_tracks3".split()):
+        s[f"control/{name}.bin"] = control_input(i, 3 << 1, CONTROL_OPS["mix"])
+    s["control/nsf_multichannel.bin"] = control_input(0, (3 << 1) | 1, CONTROL_OPS["mix"])
+    s["control/vgm_seek.bin"] = control_input(9, 4 << 1, CONTROL_OPS["seek"])
+    s["control/spc_seek.bin"] = control_input(8, 3 << 1, CONTROL_OPS["seek"])
+    s["control/gbs_seek.bin"] = control_input(2, 5 << 1, CONTROL_OPS["seek"])
     # upstream sample files, copied from the pinned checkout (LGPL, shipped with the library)
     for name, rel in (("nsf/upstream_test.bin", "test.nsf"), ("vgz/upstream_test.bin", "test.vgz"),
                       ("m3u/upstream_test.bin", "test.m3u")):

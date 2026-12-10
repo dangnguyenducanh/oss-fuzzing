@@ -2,8 +2,8 @@
 
 All harnesses call only the public C API in `gme/gme.h` and live in `fuzz/`. Shared code is `fuzz/common.h`;
 `fuzz/fuzz_format.cc` is compiled once per file type (`-DFMT=NSF` and so on). Round 1 has 14 targets (12 format
-harnesses, `fuzz_open_any` and `fuzz_m3u`). The three other API-level targets (`fuzz_tracks`, `fuzz_reader`, `fuzz_control`)
-are added in round 2.
+harnesses, `fuzz_open_any` and `fuzz_m3u`). Round 2 adds four API-level targets (`fuzz_tracks`, `fuzz_reader`, `fuzz_file`,
+`fuzz_control`), which makes 18; the gap analysis that led to them is in `docs/GAPS.md`, part 3.
 
 ## Rules every harness follows
 
@@ -66,6 +66,46 @@ belongs to is not the interesting input, so a valid 3-track NSF (`seeds/nsf/trac
 `build.sh` generates) is loaded first and the whole fuzz input is the playlist. Precondition from `gme.h`: the playlist "must be
 done after loading music"; every track index passed on is below `gme_track_count`, which the playlist can change. `-max_len` is 4096.
 Measured: about 3,400 execs per second per core on its three seeds with the dictionary, with no finding in 20 s.
+
+## API-level harnesses of round 2
+
+These four do not fuzz a file format. They fuzz the way a program uses the library, which the format harnesses never exercise. All four
+include `fuzz/fmt_table.h`, a runtime table of the 12 types with the exact tag each loader checks (same bytes as `fuzz_format.cc`), and
+`fuzz/common.h` for the exact-size input copy. Their seeds are built by `scripts/gen_seeds.py` from the valid seeds of round 1
+(`seeds/tracks`, `seeds/reader`, `seeds/file`, `seeds/control`, all under 2 KB except the SPC ones).
+
+**`fuzz_tracks`** (`gme_fixed_track_count`, `gme_load_tracks`, then info, start and one short play). `gme_load_tracks` loads "multiple single-track
+music files" and only works for a type whose fixed track count is 1 (GYM, SPC, VGM, VGZ, found at start-up by asking `gme_fixed_track_count`
+for every type). Input: type byte, file count 1..4, little-endian size hints, payload. The sizes handed to the library always sum to the
+bytes of the exact-size buffer; a count of 0 is never generated (the library then indexes the second element of a one-element
+array, which is a use the header does not allow).
+
+**`fuzz_reader`** (`gme_load_custom`, `Callback_Reader`). The callback serves exactly the bytes asked for from an exact-size copy and
+fails the k-th call (k from the first byte), so the error return of every read in every loader runs, and the declared file size can be
+one byte too long, half, or 4 KB too long. This is the only way to reach a half-finished load: `Mem_File_Reader` never fails.
+
+**`fuzz_file`** (`gme_open_file`, `gme_load_file`, `Std_File_Reader`, `get_gzip_eof`). The input is written to a file in `/dev/shm` named
+with the process id, with an extension chosen by the first byte (or none, to force detection from the first four bytes), then opened
+by path. The gzip trailer of a file (the last four bytes, "uncompressed size") is read by `get_gzip_eof` and used to size a buffer;
+that is input data on this path and not on the memory path. A file left by a crashed process is removed at the next start (pid not alive).
+
+**`fuzz_control`** (`gme_seek`, `gme_seek_samples`, `gme_seek_scaled`, `gme_set_tempo`, `gme_mute_voice(s)`, `gme_set_equalizer`,
+`gme_set_stereo_depth`, `gme_disable_echo`, `gme_enable_accuracy`, `gme_set_fade(_msecs)`, `gme_ignore_silence`, `gme_voice_name`, `gme_tell*`,
+`gme_type*`, `gme_new_emu_multi_channel`, `gme_clear_playlist`, a second `gme_load_data` on the same emulator, `gme_play` with sizes from 1 to 128
+frames). One valid embedded file per type (generated into `seed_embed.h` by `build.sh`) is loaded; the fuzz input is an operation stream:
+byte 0 picks the type, byte 1 the options (multi-channel, sample rate, whether track 0 is started), then at most 48 operations, with a budget
+of 4 s of emulated audio for play and seek together. Every argument stays in the range `gme.h` documents (tempo 0.02..4.0, equalizer treble
+-50..+5 and bass 1..16000, stereo depth 0..1, voice index below `gme_voice_count`, play counts a multiple of the emulator's channel count: 2,
+or 16 when `gme_multi_channel` is true, and no play or seek unless the last `gme_start_track` succeeded).
+
+**Short play.** `fuzz_tracks`, `fuzz_reader` and `fuzz_file` play 1024 samples of the first and last track (`quick_play_pass` in `common.h`)
+and not the 3 x 2048 of `play_pass`: after a successful load the emulator holds the same state as after `gme_load_data`, which the format harnesses
+already play. The first version of `fuzz_reader` with the long pass ran at 3.7 execs per CPU-second; the load itself costs about 1 ms and the six
+`gme_play` calls about 17 ms under ASan (`results/harness_speed_all_runs.csv`, run `speed4-`).
+
+**FM clock clamp.** The YM2612 clock clamp of `fuzz_vgm` is now in `common.h` and is applied by `fix_tag` for the VGM type, so the three
+API-level harnesses that can load a VGM do not spend their time on the 4-6 s units it removes (the first `fuzz_reader` run had two such units that
+took 6 s each, which is what held it at 3.7).
 
 ## Build flags
 

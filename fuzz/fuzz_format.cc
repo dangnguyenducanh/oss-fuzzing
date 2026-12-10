@@ -84,24 +84,6 @@ static void fix_magic(uint8_t* b, size_t n) {
 #endif
 }
 
-#if FMT_ID(FMT) == FMT_VGM
-// Throughput lever (SPEC 5.3.2, measured in results/harness_speed_all_runs.csv): the YM2612 clock is a 32-bit field at
-// offset 0x2C (bit 30 = dual chip flag) and libgme resamples the FM output by clock/144 against the 44.1 kHz output. A real
-// Mega Drive runs it at 7.67 MHz; a mutated field of 1.95 GHz made the first gme_play take 4.5 s under ASan for a 353-byte
-// file, which is a slow unit, not a memory-safety finding, and it dominated the run (3.7 exec/CPU-s). The harness clamps
-// the clock to 16 MHz (twice the real one). Cost: nothing that depends on an extreme FM clock is reachable through
-// fuzz_vgm; FUZZ_NO_CLAMP=1 turns the clamp off to replay such an input as stored.
-static void clamp_fm_clock(uint8_t* b, size_t n) {
-  static const bool off = getenv("FUZZ_NO_CLAMP") != nullptr;
-  if (off || n < 0x30) return;
-  uint32_t v = b[0x2C] | (uint32_t)b[0x2D] << 8 | (uint32_t)b[0x2E] << 16 | (uint32_t)b[0x2F] << 24;
-  uint32_t flags = v & 0xC0000000u, rate = v & 0x3FFFFFFFu;
-  if (rate > 16000000u) rate = 16000000u;
-  v = flags | rate;
-  b[0x2C] = v; b[0x2D] = v >> 8; b[0x2E] = v >> 16; b[0x2F] = v >> 24;
-}
-#endif
-
 extern "C" int LLVMFuzzerInitialize(int*, char***) {
   read_env();
   return 0;

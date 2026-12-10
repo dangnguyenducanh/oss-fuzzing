@@ -18,3 +18,10 @@ fuzz_vgz:   {max_len: 40000,  dict: dict/vgz.dict,  seeds: [seeds/vgz]}
 fuzz_open_any: {max_len: 70000, dict: null, seeds: [seeds/nsf/upstream_test.bin, seeds/vgz/upstream_test.bin]}
 # Round 1 addition on HEAD (SPEC 14, step 2): the M3U playlist parser, input is the playlist text only.
 fuzz_m3u:   {max_len: 4096,   dict: dict/m3u.dict,  seeds: [seeds/m3u]}
+# Round 2 additions (SPEC 5.3, step 3): API-level harnesses found by the gap analysis (docs/GAPS.md part 3). Inputs are structured
+# (layouts at the top of each fuzz/*.cc), so there are no dictionaries. max_len: tracks = spc seed 66048 + header; reader and file =
+# largest file type (SPC is left out of their seeds, the fuzzer can still grow one) + 3 bytes of control; control = up to 512 bytes of operation stream.
+fuzz_tracks:  {max_len: 70000, dict: null, seeds: [seeds/tracks]}
+fuzz_reader:  {max_len: 65600, dict: null, seeds: [seeds/reader]}
+fuzz_file:    {max_len: 65600, dict: null, seeds: [seeds/file]}
+fuzz_control: {max_len: 512,   dict: null, seeds: [seeds/control]}
