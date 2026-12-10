@@ -1,0 +1,12 @@
+harness,unique_lines_r1,unique_lines_r2,unique_lines_pct_of_core_r1
+fuzz_ay,1039,1204,5.48
+fuzz_gbs,1456,1385,7.68
+fuzz_gym,252,334,1.33
+fuzz_hes,1492,533,7.87
+fuzz_kss,1475,1456,7.78
+fuzz_nsf,37,55,0.2
+fuzz_nsfe,373,370,1.97
+fuzz_sap,1231,1231,6.5
+fuzz_spc,1811,1802,9.56
+fuzz_vgm,34,58,0.18
+fuzz_vgz,21,14,0.11

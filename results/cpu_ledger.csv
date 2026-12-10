@@ -42,3 +42,103 @@ manual-vgm-slow-hunt,,manual,0,2026-12-10T11:25:36,,100,0,0.02778,,,,,ESTIMATE: 
 manual-docker-smoke,,manual,0,2026-12-10T11:25:36,,60,0,0.01667,,,,,"ESTIMATE: container build of the fuzz flavour (about 30 CPU-s) plus 30 s of fuzz_nsf, --cpuset-cpus 8-12"
 builds-step1,,build,0,2026-12-10T11:25:36,,360,0,0.10000,,,,,"ESTIMATE: 12 library+harness builds (fuzz, fuzz-nocmp, cov, upstream-cov, plain, rebuilds) x about 30 CPU-s (one measured: 26.2 user + 4.2 sys)"
 manual-coverage-replays,,manual,0,2026-12-10T11:26:02,,30,0,0.00833,,,,,"ESTIMATE: baseline (3 programs) + S0 seed replays + 2 builds, run twice"
+t1-gym,fuzz_gym,t1,1,2026-12-10T13:27:02,22.78,20.69,0.26,0.00582,571,33.47,72,0.92,
+t1-gymP,fuzz_gym,t1p,1,2026-12-10T13:27:02,92.55,11.74,8.31,0.00557,31791,33.47,72,0.22,core shared with other load (cpu/wall 0.22)
+abl-U-r1-discarded,,abl-discarded,0,2026-12-10T13:35:10,,254.0,0,0.07056,,,,,"stopped after 5 min: the build had asserts on (no -DNDEBUG); aborts hid the real memory errors, see PROGRESS decision 29"
+abl-U-r2-discarded,,abl-discarded,0,2026-12-10T13:35:10,,255.2,0,0.07089,,,,,"same: stopped after 5 min, discarded"
+abl-P-r1-ay-discarded,,abl-discarded,0,2026-12-10T13:35:10,,268.8,0,0.07467,,,,,"same: stopped after 5 min, discarded"
+abl-PS-r1-ay-discarded,,abl-discarded,0,2026-12-10T13:35:10,,262.3,0,0.07286,,,,,"same: stopped after 5 min, discarded"
+abl-PSD-r1-ay-discarded,,abl-discarded,0,2026-12-10T13:35:11,,270.5,0,0.07514,,,,,"same: stopped after 5 min, discarded"
+abl-PSD-r1-fuzz_ay,fuzz_ay,abl-PSD,1,2026-12-10T13:59:15,430.05,273.48,136.24,0.11381,232918,40.20,72,0.95,
+abl-PS-r1-fuzz_ay,fuzz_ay,abl-PS,1,2026-12-10T13:59:15,431.20,274.24,135.33,0.11377,245680,40.20,72,0.95,
+abl-P-r1-fuzz_ay,fuzz_ay,abl-P,1,2026-12-10T13:59:15,432.43,141.89,268.08,0.11388,1291949,40.20,72,0.95,
+abl-PS-r2-fuzz_ay,fuzz_ay,abl-PS,2,2026-12-10T14:06:27,442.69,257.85,151.51,0.11371,300500,49.88,72,0.92,
+abl-PSD-r2-fuzz_ay,fuzz_ay,abl-PSD,2,2026-12-10T14:06:28,441.57,263.86,146.06,0.11387,317355,49.88,72,0.93,
+abl-P-r2-fuzz_ay,fuzz_ay,abl-P,2,2026-12-10T14:06:26,461.35,127.93,281.56,0.11375,909038,49.88,72,0.89,
+abl-P-r1-fuzz_gbs,fuzz_gbs,abl-P,1,2026-12-10T14:13:51,431.69,375.75,34.02,0.11382,244511,33.31,72,0.95,
+abl-PS-r1-fuzz_gbs,fuzz_gbs,abl-PS,1,2026-12-10T14:13:51,440.07,369.26,40.61,0.11385,155641,33.31,72,0.93,
+abl-PSD-r1-fuzz_gbs,fuzz_gbs,abl-PSD,1,2026-12-10T14:14:08,440.82,363.97,46.30,0.11396,152108,32.09,72,0.93,
+abl-P-r2-fuzz_gbs,fuzz_gbs,abl-P,2,2026-12-10T14:21:04,455.25,342.13,67.33,0.11374,236711,25.77,72,0.90,
+abl-PS-r2-fuzz_gbs,fuzz_gbs,abl-PS,2,2026-12-10T14:21:12,449.41,370.27,38.93,0.11367,153175,26.04,72,0.91,
+abl-PSD-r2-fuzz_gbs,fuzz_gbs,abl-PSD,2,2026-12-10T14:21:30,451.51,367.05,42.31,0.11371,155040,27.96,72,0.91,
+abl-PS-r1-fuzz_gym,fuzz_gym,abl-PS,1,2026-12-10T14:28:43,416.00,408.34,1.77,0.11392,13614,30.30,72,0.99,
+abl-PSD-r1-fuzz_gym,fuzz_gym,abl-PSD,1,2026-12-10T14:29:03,414.99,407.35,2.03,0.11372,13580,29.88,72,0.99,
+abl-P-r1-fuzz_gym,fuzz_gym,abl-P,1,2026-12-10T14:28:40,466.60,258.02,151.94,0.11388,712168,30.30,72,0.88,
+abl-PS-r2-fuzz_gym,fuzz_gym,abl-PS,2,2026-12-10T14:35:59,420.83,407.24,3.00,0.11396,8479,29.78,72,0.97,
+abl-P-r2-fuzz_gym,fuzz_gym,abl-P,2,2026-12-10T14:35:40,446.75,343.91,65.68,0.11378,86483,28.49,72,0.92,
+abl-PSD-r2-fuzz_gym,fuzz_gym,abl-PSD,2,2026-12-10T14:36:28,419.46,407.71,2.51,0.11395,8661,29.70,72,0.98,
+abl-PS-r1-fuzz_hes,fuzz_hes,abl-PS,1,2026-12-10T14:43:08,424.93,363.62,45.72,0.11371,60429,43.42,72,0.96,
+abl-P-r1-fuzz_hes,fuzz_hes,abl-P,1,2026-12-10T14:43:01,432.59,293.42,116.53,0.11388,234701,41.02,72,0.95,
+abl-PSD-r1-fuzz_hes,fuzz_hes,abl-PSD,1,2026-12-10T14:43:29,435.22,295.34,114.48,0.11384,101543,41.29,72,0.94,
+abl-P-r2-fuzz_hes,fuzz_hes,abl-P,2,2026-12-10T14:50:14,434.52,243.86,165.95,0.11384,4216678,36.68,72,0.94,
+abl-PS-r2-fuzz_hes,fuzz_hes,abl-PS,2,2026-12-10T14:50:15,519.49,90.60,319.52,0.11392,68544,36.14,72,0.79,core shared with other load (cpu/wall 0.79)
+abl-PSD-r2-fuzz_hes,fuzz_hes,abl-PSD,2,2026-12-10T14:50:45,514.31,90.48,319.46,0.11387,68778,40.31,72,0.80,core shared with other load (cpu/wall 0.80)
+abl-P-r1-fuzz_kss,fuzz_kss,abl-P,1,2026-12-10T14:57:30,427.94,403.61,6.50,0.11392,262836,40.47,72,0.96,
+abl-PS-r1-fuzz_kss,fuzz_kss,abl-PS,1,2026-12-10T14:58:56,437.40,402.75,7.60,0.11399,156278,39.41,72,0.94,
+abl-PSD-r1-fuzz_kss,fuzz_kss,abl-PSD,1,2026-12-10T14:59:21,439.17,402.30,7.37,0.11380,146371,37.76,72,0.93,
+abl-P-r2-fuzz_kss,fuzz_kss,abl-P,2,2026-12-10T15:04:39,430.08,403.44,6.21,0.11379,294454,32.54,72,0.95,
+abl-PS-r2-fuzz_kss,fuzz_kss,abl-PS,2,2026-12-10T15:06:14,435.16,401.61,7.99,0.11378,157335,30.82,72,0.94,
+abl-PSD-r2-fuzz_kss,fuzz_kss,abl-PSD,2,2026-12-10T15:06:41,433.16,401.99,7.79,0.11383,152457,34.86,72,0.95,
+abl-U-r2-fuzz_open_any,fuzz_open_any,abl-U,2,2026-12-10T13:59:15,4569.47,4483.03,17.48,1.25014,53928,40.20,72,0.98,
+abl-U-r1-fuzz_open_any,fuzz_open_any,abl-U,1,2026-12-10T13:59:15,4581.83,4481.04,20.13,1.25033,61823,40.20,72,0.98,
+abl-P-r1-fuzz_nsf,fuzz_nsf,abl-P,1,2026-12-10T15:11:50,414.58,402.24,6.81,0.11363,60311,35.50,72,0.99,
+abl-PS-r1-fuzz_nsf,fuzz_nsf,abl-PS,1,2026-12-10T15:13:31,420.26,392.94,16.24,0.11366,28926,30.21,72,0.97,
+abl-PSD-r1-fuzz_nsf,fuzz_nsf,abl-PSD,1,2026-12-10T15:13:55,414.01,400.53,8.63,0.11366,16375,31.62,72,0.99,
+abl-P-r2-fuzz_nsf,fuzz_nsf,abl-P,2,2026-12-10T15:15:25,421.78,386.88,22.41,0.11369,107041,42.71,72,0.97,
+abl-PS-r2-fuzz_nsf,fuzz_nsf,abl-PS,2,2026-12-10T15:15:38,415.44,402.68,7.32,0.11389,9981,40.08,72,0.99,
+abl-PSD-r2-fuzz_nsf,fuzz_nsf,abl-PSD,2,2026-12-10T15:18:46,415.17,401.28,8.71,0.11389,13677,34.71,72,0.99,
+abl-P-r1-fuzz_nsfe,fuzz_nsfe,abl-P,1,2026-12-10T15:20:32,416.39,402.12,8.12,0.11396,1094216,32.86,72,0.99,
+abl-PS-r1-fuzz_nsfe,fuzz_nsfe,abl-PS,1,2026-12-10T15:20:51,437.32,336.19,73.67,0.11385,380191,33.34,72,0.94,
+abl-PSD-r1-fuzz_nsfe,fuzz_nsfe,abl-PSD,1,2026-12-10T15:22:28,441.03,349.41,60.29,0.11381,295765,34.49,72,0.93,
+abl-P-r2-fuzz_nsfe,fuzz_nsfe,abl-P,2,2026-12-10T15:22:35,439.82,320.62,88.69,0.11370,1121981,33.73,72,0.93,
+abl-PS-r2-fuzz_nsfe,fuzz_nsfe,abl-PS,2,2026-12-10T15:25:43,446.56,366.10,43.59,0.11380,190425,34.00,72,0.92,
+abl-PSD-r2-fuzz_nsfe,fuzz_nsfe,abl-PSD,2,2026-12-10T15:27:30,450.34,328.25,81.14,0.11372,449673,33.56,72,0.91,
+abl-P-r1-fuzz_sap,fuzz_sap,abl-P,1,2026-12-10T15:28:09,421.86,405.23,5.04,0.11396,115692,37.93,72,0.97,
+abl-PS-r1-fuzz_sap,fuzz_sap,abl-PS,1,2026-12-10T15:29:51,423.58,405.02,5.10,0.11392,95336,33.17,72,0.97,
+abl-PSD-r1-fuzz_sap,fuzz_sap,abl-PSD,1,2026-12-10T15:29:56,422.38,404.13,5.04,0.11366,88124,32.44,72,0.97,
+abl-P-r2-fuzz_sap,fuzz_sap,abl-P,2,2026-12-10T15:33:11,417.43,405.25,4.98,0.11395,132312,33.88,72,0.98,
+abl-PS-r2-fuzz_sap,fuzz_sap,abl-PS,2,2026-12-10T15:35:02,419.14,404.10,5.18,0.11369,97397,31.16,72,0.98,
+abl-PSD-r2-fuzz_sap,fuzz_sap,abl-PSD,2,2026-12-10T15:35:13,420.01,404.90,5.22,0.11392,95111,30.87,72,0.98,
+abl-P-r1-fuzz_spc,fuzz_spc,abl-P,1,2026-12-10T15:36:56,424.35,401.87,8.38,0.11396,12294413,29.23,72,0.97,
+abl-PS-r1-fuzz_spc,fuzz_spc,abl-PS,1,2026-12-10T15:36:59,435.42,399.89,9.71,0.11378,424694,29.23,72,0.94,
+abl-PSD-r1-fuzz_spc,fuzz_spc,abl-PSD,1,2026-12-10T15:40:09,437.91,400.00,9.74,0.11382,437557,31.77,72,0.94,
+abl-P-r2-fuzz_spc,fuzz_spc,abl-P,2,2026-12-10T15:42:02,423.67,400.76,8.45,0.11367,12035915,35.71,72,0.97,
+abl-PS-r2-fuzz_spc,fuzz_spc,abl-PS,2,2026-12-10T15:42:14,438.05,400.46,9.82,0.11397,427322,35.49,72,0.94,
+abl-P-r1-fuzz_vgm,fuzz_vgm,abl-P,1,2026-12-10T15:44:16,425.74,404.88,4.49,0.11371,21643,30.63,72,0.96,
+abl-PSD-r2-fuzz_spc,fuzz_spc,abl-PSD,2,2026-12-10T15:44:01,447.38,399.32,9.96,0.11369,438814,32.04,72,0.91,
+abl-PS-r1-fuzz_vgm,fuzz_vgm,abl-PS,1,2026-12-10T15:47:29,545.59,407.40,2.35,0.11382,3265,38.03,72,0.75,core shared with other load (cpu/wall 0.75)
+abl-PSD-r1-fuzz_vgm,fuzz_vgm,abl-PSD,1,2026-12-10T15:49:07,568.05,407.36,2.24,0.11378,2848,32.68,72,0.72,core shared with other load (cpu/wall 0.72)
+abl-P-r2-fuzz_vgm,fuzz_vgm,abl-P,2,2026-12-10T15:49:33,612.05,405.52,4.62,0.11393,23258,34.35,72,0.67,core shared with other load (cpu/wall 0.67)
+abl-PS-r2-fuzz_vgm,fuzz_vgm,abl-PS,2,2026-12-10T15:51:23,655.42,405.80,3.38,0.11366,6868,39.40,72,0.62,core shared with other load (cpu/wall 0.62)
+abl-PSD-r2-fuzz_vgm,fuzz_vgm,abl-PSD,2,2026-12-10T15:51:30,648.57,406.92,3.14,0.11391,5914,38.09,72,0.63,core shared with other load (cpu/wall 0.63)
+abl-P-r1-fuzz_vgz,fuzz_vgz,abl-P,1,2026-12-10T15:56:36,722.34,398.57,11.47,0.11390,2051572,71.73,72,0.57,core shared with other load (cpu/wall 0.57)
+abl-PSD-r1-fuzz_vgz,fuzz_vgz,abl-PSD,1,2026-12-10T15:59:47,653.90,405.47,3.78,0.11368,16766,72.84,72,0.63,core shared with other load (cpu/wall 0.63)
+abl-PS-r1-fuzz_vgz,fuzz_vgz,abl-PS,1,2026-12-10T15:58:38,752.84,464.30,0.00,0.12897,393241,69.47,-9,0.62,"no TIME line (job killed 90 s after the CPU-budget SIGINT: a slow VGZ unit under ASan kept the fork child busy); CPU = last /proc reading 464.3 s, corrected by hand; core shared (cpu/wall 0.62)"
+abl-PS-r2-fuzz_vgz,fuzz_vgz,abl-PS,2,2026-12-10T16:02:21,633.92,404.42,4.72,0.11365,6927,74.41,72,0.65,core shared with other load (cpu/wall 0.65)
+abl-P-r2-fuzz_vgz,fuzz_vgz,abl-P,2,2026-12-10T16:02:21,686.16,397.78,11.59,0.11371,2066475,74.41,72,0.60,core shared with other load (cpu/wall 0.60)
+abl-PSD-r2-fuzz_vgz,fuzz_vgz,abl-PSD,2,2026-12-10T16:08:40,551.46,406.23,2.83,0.11363,4172,54.17,72,0.74,core shared with other load (cpu/wall 0.74)
+ablation-snapshot-replays,,ablation-analysis,0,2026-12-10T18:35:14,,247.6,0,0.06878,,,,,32 snapshot replays on the cov build (getrusage of the worker children)
+triage-abl,,triage,0,2026-12-10T18:48:25,,1535.4,0,0.42650,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+known-abl,,triage,0,2026-12-10T18:56:52,,43.0,0,0.01194,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+bisect-15d8fa3ae0ef,,ablation-analysis,0,2026-12-10T18:57:53,,93.6,0,0.02600,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-19a780e614fc,,ablation-analysis,0,2026-12-10T18:58:42,,109.1,0,0.03031,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-30e017831c9b,,ablation-analysis,0,2026-12-10T18:59:25,,89.5,0,0.02486,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-3308d8f6e882,,ablation-analysis,0,2026-12-10T19:00:15,,109.1,0,0.03031,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-3a4c3e25e0e2,,ablation-analysis,0,2026-12-10T19:00:56,,89.5,0,0.02486,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-46f8315ff4b2,,ablation-analysis,0,2026-12-10T19:01:45,,108.6,0,0.03017,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-48524ec2d0a4,,ablation-analysis,0,2026-12-10T19:02:28,,102.8,0,0.02856,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-647f1b0b029b,,ablation-analysis,0,2026-12-10T19:03:16,,106.9,0,0.02969,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-650ab92a5ef2,,ablation-analysis,0,2026-12-10T19:05:27,,161.3,0,0.04481,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-673ab01562b5,,ablation-analysis,0,2026-12-10T19:06:13,,97.0,0,0.02694,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-7ab00fcddb2f,,ablation-analysis,0,2026-12-10T19:07:05,,98.4,0,0.02733,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-7c513f02e7fe,,ablation-analysis,0,2026-12-10T19:07:41,,83.7,0,0.02325,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-806377471a64,,ablation-analysis,0,2026-12-10T19:08:31,,102.3,0,0.02842,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-92d217b59c1d,,ablation-analysis,0,2026-12-10T19:09:10,,85.9,0,0.02386,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-9b5e17d6b219,,ablation-analysis,0,2026-12-10T19:09:51,,100.4,0,0.02789,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-a35f35c94a69,,ablation-analysis,0,2026-12-10T19:10:28,,87.9,0,0.02442,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-ae2c3c107827,,ablation-analysis,0,2026-12-10T19:11:11,,100.5,0,0.02792,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-d6c733c4a763,,ablation-analysis,0,2026-12-10T19:12:00,,103.2,0,0.02867,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-e8e8d9545c6b,,ablation-analysis,0,2026-12-10T19:12:41,,100.6,0,0.02794,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-ef4b6a86b415,,ablation-analysis,0,2026-12-10T19:13:29,,105.5,0,0.02931,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+bisect-facfbdb7045c,,ablation-analysis,0,2026-12-10T19:14:42,,113.0,0,0.03139,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
+merge-r1,,triage,0,2026-12-10T19:23:34,,782.3,0,0.21731,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"

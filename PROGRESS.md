@@ -134,3 +134,14 @@ Classes 1 to 3 flood fork mode and must be handled before the round-1 campaign (
 | **Total after step 1** | **1.028** |
 
 Cap 38 (brief limit 40). Step 1 own use (total minus the 0.4 probe): 0.63 CPU-h of the 1.0 planned.
+
+## Step 2 (ablation and round 1): decisions made so far
+29. **All flavours are built with `-DNDEBUG`.** The first ablation attempt (5 min, 5 jobs, 0.37 CPU-h, ledger rows `abl-*-discarded`) ran on builds with asserts on: libgme aborted
+    (SIGABRT) at the first violated invariant and the memory error behind the assert was never reached, while several 0.6.6 fixes replaced exactly such asserts with real checks.
+    CMake's own Release/RelWithDebInfo builds define `NDEBUG`, so that is what users run. The outputs were moved to `data/discarded_ablation_run0/` and the arms were re-run from zero.
+30. **CPU-time budgets, not wall time.** `run_queue.py` stops a job with SIGINT when the process group has used `cpu_s` CPU-seconds (read from `/proc`), so every arm gets the same
+    CPU although other users share cores 8-12 (`budget_s` stays as a wall-clock safety limit). It also writes `logs/jobs/<job>.cpu` (wall, cpu every 10 s) so corpus snapshots can be taken at 25/50/75/100 % of the CPU budget.
+31. **0.6.5 has no SP2 loader**, so the per-format ablation arms have 11 harnesses on 0.6.5 (`build.sh` skips a harness whose `gme_<fmt>_type` the revision lacks). Each arm and repetition still gets 4,500 CPU-s (U: one job; P/PS/PSD: 11 jobs of 409 s).
+32. **Same private UBSan ignorelist on the 0.6.5 and HEAD builds** (two UB-only classes, described in private/FINDINGS.md): a UB-only class that is not a memory-safety bug must not stop fork mode in one arm and not in another.
+    Nothing else is silenced, so the AY and VGM bounds bugs fixed in 0.6.6 stay visible to all arms (they are the ground truth of experiment E2).
+33. **Fuzz-forward build for round 1:** HEAD fuzzing uses `data/build/head-patched` (private diagnostic patch for the out-of-bounds read, never public, never offered upstream). Every crash found there is re-verified on the unpatched `head` build and on 0.6.6 by `triage.py known`.

@@ -1,0 +1,12 @@
+fix_commit,subject,in_candidate_list,crash_states,U_r1_cpu_s,U_r2_cpu_s,P_r1_cpu_s,P_r2_cpu_s,PS_r1_cpu_s,PS_r2_cpu_s,PSD_r1_cpu_s,PSD_r2_cpu_s
+1bec449,Spc_Dsp.cpp: Fixed sample read from out of range memory,yes,1,,,,,,,119,
+2a9647b,Hes_Cpu: Prevent out-of-bound reads,yes,1,,,1,280,0,410,0,410
+55c0bbf,Nsf_Emu: Use the dynamic list of voices to prevent possible mute crashes,yes,1,,,5,5,0*,0*,1*,1*
+58200bd,Gym_Emu: Added bound checks for the data processing code,yes,2,,,410,0,1,16,14,30
+76c49fa,"Ay_Apu, Ay_Emu, Ay_Cpu: Make sure fields are properly initialised",yes,1,,,,,18,1,7,1
+7d5168b,Vgm_Emu.cpp: Fixed a crash caused by too small PSG clock value,yes,3,,,6,22,67,11,32,36
+888936e,Vgm_Emu_Impl.cpp: Added bound check for multi-byte commands,yes,3,110,19,209,4,2,16,2,1
+99d0acd,Gb_Cpu.cpp: Fixed crashes on out of range addresses,yes,1,,,3,2,1,1,2,1
+ae10a8f,Ay_Emu.cpp: Don't read farther than buffer allows,yes,5,,,0,0,0,1,0,1
+d9ea92a,Ym2612_Nuked: Always initialise the chip emulator,yes,2,,219,52,146,21,15,4,18
+e611575,Vgm_Emu_Impl: Write PCM data only when pointer is valid,yes,1,149,259,,,128,315,20,

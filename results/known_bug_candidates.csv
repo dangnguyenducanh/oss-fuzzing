@@ -1,0 +1,20 @@
+fix_commit,subject,files,bug_class_from_diff,reachable_from_harness
+ae10a8f,Ay_Emu.cpp: Don't read farther than buffer allows,Ay_Emu.cpp,OOB read: assert replaced by a bounds check (assert is compiled out in release builds),fuzz_ay fuzz_open_any
+76c49fa,"Ay_Apu, Ay_Emu, Ay_Cpu: Make sure fields are properly initialised",Ay_Apu.cpp Ay_Apu.h Ay_Cpu.h Ay_Emu.cpp,uninitialised state and out-of-range register write (addr checked before use),fuzz_ay fuzz_open_any
+68458d6,Ay_Emu.cpp: Fixed Null Pointer crash on corrupted AY files,Ay_Emu.cpp,null dereference when a data pointer is missing,fuzz_ay fuzz_open_any
+b937b3e,Ay_Apu.cpp: Clear entire oscs array,Ay_Apu.cpp,uninitialised memory (memset of one element instead of the array),fuzz_ay fuzz_open_any
+82a0fda,"Gbs_Emu, Gb_Apu: Prevent random crashes from negative time value",Gb_Apu.cpp Gbs_Emu.cpp,negative time used as an index or length,fuzz_gbs fuzz_open_any
+580d99c,Gbs_Emu.h: Always return clock 0 or bigger,Gbs_Emu.h,negative clock value (same family as 82a0fda),fuzz_gbs fuzz_open_any
+99d0acd,Gb_Cpu.cpp: Fixed crashes on out of range addresses,Gb_Cpu.cpp,pc/sp out of range indexes the code map,fuzz_gbs fuzz_open_any
+7d5168b,Vgm_Emu.cpp: Fixed a crash caused by too small PSG clock value,Vgm_Emu.cpp,division or loop on a tiny PSG clock,fuzz_vgm fuzz_vgz fuzz_open_any
+a095454,Vgm_Emu: Clamp the PSG clock to 1 Mhz on lower bound,Vgm_Emu.cpp,follow-up to 7d5168b (second clamp),fuzz_vgm fuzz_vgz fuzz_open_any
+888936e,Vgm_Emu_Impl.cpp: Added bound check for multi-byte commands,Vgm_Emu_Impl.cpp,OOB read past the end of the command stream,fuzz_vgm fuzz_vgz fuzz_open_any
+e611575,Vgm_Emu_Impl: Write PCM data only when pointer is valid,Vgm_Emu_Impl.cpp,null or out-of-range PCM pointer,fuzz_vgm fuzz_vgz fuzz_open_any
+14f253b,Vgm_Emu_Impl: Don't bother the YM2612 when is not enabled,Vgm_Emu_Impl.cpp,use of a chip that was never set up,fuzz_vgm fuzz_vgz fuzz_open_any
+d9ea92a,Ym2612_Nuked: Always initialise the chip emulator,Ym2612_Nuked.cpp,uninitialised chip state (new without init),fuzz_gym fuzz_vgm fuzz_vgz fuzz_open_any
+58200bd,Gym_Emu: Added bound checks for the data processing code,Gym_Emu.cpp,OOB read past the end of the GYM stream,fuzz_gym fuzz_open_any
+2a9647b,Hes_Cpu: Prevent out-of-bound reads,Hes_Cpu.cpp,OOB read: stack pointer or register out of range indexes memory,fuzz_hes fuzz_open_any
+d293460,Hes_Cpu.cpp: Avoid out of range memory writes,Hes_Cpu.cpp,OOB write: pc/sp type widened so masking is not lost,fuzz_hes fuzz_open_any
+1bec449,Spc_Dsp.cpp: Fixed sample read from out of range memory,Spc_Dsp.cpp,OOB read: sample directory pointer wraps past 64 KB RAM,fuzz_spc fuzz_open_any
+7d5d34a,Blip_Buffer.cpp: Attempt to fix the corruption of the offset_ value,Blip_Buffer.cpp,removing more samples than available (assert replaced by clamp),every playback harness
+55c0bbf,Nsf_Emu: Use the dynamic list of voices to prevent possible mute crashes,Nsf_Emu.cpp,voice name/type table sized for fewer voices than the chips enabled,fuzz_nsf fuzz_nsfe fuzz_open_any

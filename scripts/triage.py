@@ -5,7 +5,9 @@
                                                    write private/triage/RUN/{artifacts,keys}.csv and results/triage_RUN.csv
   python scripts/triage.py known RUN               replay one input per key on the 0.6.6 build, then on head: "still crashes" decides
                                                    whether a key is an already fixed bug (may be named) or still open (private only)
+  python scripts/triage.py minimize RUN            -minimize_crash on one input per crash state (not the already-fixed ones), key checked afterwards
   python scripts/triage.py probe HARNESS FILE KEY REV   exit 0 if FILE crashes the build of REV with crash key KEY (used by bisect_fix.sh)
+  python scripts/triage.py keyof HARNESS FILE REV       print the crash key of FILE on the build of REV
 
 What goes where. private/triage/ has stack frames, file names and function names (it is gitignored). results/triage_RUN.csv has
 only counts by bug class and by arm. Fixed-upstream bugs (the 0.6.5 to 0.6.6 fix commits) are public and may be named in
@@ -31,6 +33,7 @@ import os
 import queue
 import re
 import resource
+import shutil
 import subprocess
 import sys
 import threading
@@ -232,7 +235,10 @@ def replay(rev, harness, path, core, symbolize=False, timeout_s=20, flavour="fuz
 def load_jobs():
     jobs = {}
     for f in glob.glob(os.path.join(ROOT, "scripts", "jobs", "*.yaml")):
-        for j in yaml.safe_load(open(f)) or []:
+        data = yaml.safe_load(open(f))
+        if not isinstance(data, list):      # harnesses.yaml is a mapping of per-harness settings, not a job list
+            continue
+        for j in data:
             jobs[j["name"]] = j
     return jobs
 
@@ -293,7 +299,7 @@ def scan(run, prefixes, cap_slow=3):
                 continue
             per_kind[kind] = per_kind.get(kind, 0) + 1
             items.append(dict(job=jobname, harness=j["harness"], rev=j.get("rev", "head"), flavour=j.get("flavour", "fuzz"), arm=j.get("arm", ""),
-                              rep=j.get("rep", 1), file=f, kindname=kind, path=os.path.join(ROOT, "private", "crashes", jobname, f),
+                              repn=j.get("rep", 1), file=f, kindname=kind, path=os.path.join(ROOT, "private", "crashes", jobname, f),
                               replay=(kind == "crash" or per_kind[kind] <= cap_slow)))
     print(f"{len(items)} artifacts in {len(set(i['job'] for i in items))} jobs")
 
@@ -336,7 +342,7 @@ def scan(run, prefixes, cap_slow=3):
         w.writerow(["job", "arm", "rep", "harness", "rev", "file", "size", "is_seed", "stage1", "key", "class", "memory_safety", "stable"])
         for r in sorted(res, key=lambda x: (x["job"], x["file"])):
             g = g2[(r["rev"], r["harness"], r["s1"])]
-            w.writerow([r["job"], r["arm"], r["rep"], r["harness"], r["rev"], r["file"], r["size"], int(r["is_seed"]), r["s1"], g["key"],
+            w.writerow([r["job"], r["arm"], r["repn"], r["harness"], r["rev"], r["file"], r["size"], int(r["is_seed"]), r["s1"], g["key"],
                         g["cls"], g["ms"], int(g["stable"])])
     # per crash state (key), merged across harnesses and jobs
     states = {}
@@ -396,6 +402,50 @@ def known(run):
     account_cpu(f"known-{run}", ru0)
 
 
+def minimize(run, max_total_time=120):
+    """SPEC 5.7 step 5. For every crash state that still crashes the unpatched head (private/triage/RUN/known.csv), shrink the representative
+    with libFuzzer's -minimize_crash=1 (at most 20,000 runs or max_total_time seconds, whichever is first), then replay the result with
+    the symbolizer and keep it as the representative only if its crash key is unchanged (else the original stays and the smaller file is saved beside it). Output: private/triage/RUN/min/<key>.bin and minimized.csv.
+    Timeouts and OOMs are not minimized here (step 3 handles them with the plain build)."""
+    ru0 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    base = os.path.join(ROOT, "private", "triage", run)
+    os.makedirs(os.path.join(base, "min"), exist_ok=True)
+    hy = yaml.safe_load(open(os.path.join(ROOT, "scripts", "jobs", "harnesses.yaml")))
+    rows = [r for r in csv.DictReader(open(os.path.join(base, "known.csv")))
+            if r["crash_head"] not in ("no", "no-build") and r["class"] not in ("slow-or-hang", "unbounded-allocation", "unreplayed", "no-report", "leak")]
+
+    def one(r, core):
+        out = os.path.join(base, "min", r["key"] + ".bin")
+        cmd = ["taskset", "-c", str(core), binary(r["rev"], r["harness"]), "-minimize_crash=1", "-runs=20000", f"-max_total_time={max_total_time}",
+               f"-max_len={hy[r['harness']]['max_len']}", f"-exact_artifact_path={out}", "-timeout=10", "-rss_limit_mb=2048", "-malloc_limit_mb=1024",
+               r["representative"]]
+        subprocess.run(cmd, capture_output=True, env=sanitizer_env(False), timeout=max_total_time * 3 + 120)
+        if not os.path.exists(out):               # nothing smaller found: keep the original
+            shutil.copy(r["representative"], out)
+        rp, _ = replay(r["rev"], r["harness"], out, core, symbolize=True)
+        k = crash_key(rp, r["harness"])[0] if rp["kind"] != "none" else "none"
+        if k != r["key"]:
+            # The smaller input crashes in a different place: that is a different crash state, not a minimization of this one. Keep the
+            # original as the representative of this key and the smaller file next to it, named by the key it produced.
+            os.replace(out, os.path.join(base, "min", f"{r['key']}.other-{k}.bin"))
+            shutil.copy(r["representative"], out)
+        return dict(key=r["key"], cls=r["class"], harness=r["harness"], size_before=os.path.getsize(r["representative"]),
+                    size_after=os.path.getsize(out), key_unchanged=int(k == r["key"]), key_of_smaller_input=k)
+    res = run_parallel(rows, one)
+    with open(os.path.join(base, "minimized.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, ["key", "cls", "harness", "size_before", "size_after", "key_unchanged", "key_of_smaller_input"])
+        w.writeheader()
+        w.writerows(sorted(res, key=lambda x: x["key"]))
+    print(f"{len(res)} states minimized, {sum(r['key_unchanged'] for r in res)} kept their crash key")
+    account_cpu(f"minimize-{run}", ru0)
+
+
+def keyof(harness, fpath, rev):
+    """Print the crash key (or 'none') of one file on the build of REV. bisect_fix.sh takes the key from here."""
+    rp, _ = replay(rev, harness, fpath, CORES[0], symbolize=True)
+    print(crash_key(rp, harness)[0] if rp["kind"] != "none" else "none")
+
+
 def probe(harness, fpath, key, rev):
     rp, _ = replay(rev, harness, fpath, CORES[0], symbolize=True)
     sys.exit(0 if rp["kind"] != "none" and crash_key(rp, harness)[0] == key else 1)
@@ -407,10 +457,16 @@ if __name__ == "__main__":
     s = sub.add_parser("scan"); s.add_argument("run"); s.add_argument("prefixes", nargs="+")
     k = sub.add_parser("known"); k.add_argument("run")
     p = sub.add_parser("probe"); [p.add_argument(x) for x in ("harness", "file", "key", "rev")]
+    mn = sub.add_parser("minimize"); mn.add_argument("run")
+    kk = sub.add_parser("keyof"); [kk.add_argument(x) for x in ("harness", "file", "rev")]
     a = ap.parse_args()
     if a.cmd == "scan":
         scan(a.run, a.prefixes)
     elif a.cmd == "known":
         known(a.run)
+    elif a.cmd == "minimize":
+        minimize(a.run)
+    elif a.cmd == "keyof":
+        keyof(a.harness, a.file, a.rev)
     else:
         probe(a.harness, a.file, a.key, a.rev)

@@ -2,7 +2,7 @@
 """Writes the job files for the queue runner (scripts/run_queue.py). The generated YAML is committed so a run can be read.
 
   python scripts/gen_jobs.py ablation      scripts/jobs/ablation.yaml   (SPEC 9.1: arms U, P, PS, PSD on tag 0.6.5, 2 reps)
-  python scripts/gen_jobs.py r1            scripts/jobs/r1.yaml         (SPEC 9.2: round 1 on the pinned head)
+  python scripts/gen_jobs.py r1            scripts/jobs/r1.yaml         (SPEC 9.2: round 1 on the pinned head, fuzz-forward build)
 
 Equal CPU per arm: U is one job of ARM_CPU_S CPU-seconds; P, PS and PSD are one job per format harness with ARM_CPU_S / n
 CPU-seconds each, so every arm and repetition gets the same total (1.25 CPU-h). The runner stops a job on CPU time, not wall time.
@@ -44,8 +44,21 @@ def ablation():
     return jobs
 
 
+# Round 1 on the pinned head (SPEC 9.2). CPU-seconds per harness: 2,160 (0.6 CPU-h) for the nine large loaders and emulators, less for
+# the small ones. fuzz_vgz gets 720: it runs at 14 exec per CPU-second (docs/GAPS.md says what it adds over fuzz_vgm).
+R1_CPU_S = {"nsf": 2160, "vgm": 2160, "spc": 2160, "gbs": 2160, "hes": 2160, "kss": 2160, "ay": 2160, "sap": 2160, "gym": 2160,
+            "nsfe": 1080, "sp2": 1080, "open_any": 1080, "vgz": 720, "m3u": 360}
+R1_REV = "head-patched"      # fuzz-forward build: private diagnostic patch for the AY track-info read (PROGRESS decision 33)
+
+
 def r1():
-    raise SystemExit("r1 job list is written in the round 1 step (needs the merged ablation corpora)")
+    """One job per harness, started from the merged corpora in data/merged/r1/<harness> (scripts/merge_corpora.py r1). The merged
+    directory is the job's seed directory, the job's own corpus dir grows from it. Largest budgets first so the short jobs fill the gaps."""
+    jobs = []
+    for fmt, cpu_s in sorted(R1_CPU_S.items(), key=lambda kv: -kv[1]):
+        h = f"fuzz_{fmt}"
+        jobs.append(job(f"r1-{h}", h, "r1", 1, cpu_s, R1_REV, seeds=[f"data/merged/r1/{h}"]))
+    return jobs
 
 
 if __name__ == "__main__":

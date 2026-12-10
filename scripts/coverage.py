@@ -19,6 +19,7 @@ Running a command twice gives identical numbers (profile dirs are rebuilt from s
 import argparse
 import csv
 import glob
+import hashlib
 import json
 import os
 import shutil
@@ -173,7 +174,35 @@ def baseline(rev):
     return rows
 
 
-def stage(name, corpus_root, rev, cpu_h, max_len):
+def replay_dir(binp, ml, cdir, view, work, env):
+    """Run the cov harness once over every file of cdir; returns how many files had to be dropped because they crashed it.
+    The cov build has no sanitizer, so a corpus file that only misbehaves under ASan's allocator layout (an uninitialised read, say)
+    can SEGV here. Work on a hard-linked copy (view) of the corpus, drop the file that crashed and replay again. The caller reports
+    the number of dropped files so the loss is visible. The real corpus is never touched."""
+    os.makedirs(view)
+    for f in os.listdir(cdir):
+        os.link(os.path.join(cdir, f), os.path.join(view, f))
+    excluded = 0
+    while True:
+        # -runs=0 with a corpus dir: libFuzzer executes every file once and exits. -timeout is generous: no sanitizers here.
+        r = subprocess.run([binp, "-runs=0", f"-max_len={ml}", "-timeout=60", f"-artifact_prefix={work}/", view], env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=work)
+        if r.returncode == 0:
+            return excluded
+        bad = [b for pre in ("crash-", "timeout-", "oom-") for b in glob.glob(os.path.join(work, pre + "*"))]
+        if not bad:
+            raise subprocess.CalledProcessError(r.returncode, binp)
+        for b in bad:
+            sha = os.path.basename(b).split("-", 1)[1]
+            for f in os.listdir(view):
+                if hashlib.sha1(open(os.path.join(view, f), "rb").read()).hexdigest() == sha:
+                    os.unlink(os.path.join(view, f)); excluded += 1
+            os.unlink(b)
+
+
+def replay_stage(name, corpus_root, rev, max_len=0):
+    """Replay every corpus under corpus_root on the cov build and return (summary, number of harnesses used). Writes no CSV, so
+    several stages can run in parallel processes (scripts/ablation.py does that)."""
     harnesses = yaml.safe_load(open(os.path.join(ROOT, "scripts", "jobs", "harnesses.yaml")))
     bindir = os.path.join(ROOT, "data", "build", rev, "cov", "bin")
     work = os.path.join(ROOT, "data", "cov_work", f"{name}-{rev}")
@@ -181,6 +210,7 @@ def stage(name, corpus_root, rev, cpu_h, max_len):
     prof = os.path.join(work, "prof")
     os.makedirs(prof)
     used = []
+    excluded = 0
     objs = [denominator_binary(rev)]
     for d in sorted(os.listdir(corpus_root)):
         h = d if d.startswith("fuzz_") else "fuzz_" + d
@@ -190,15 +220,25 @@ def stage(name, corpus_root, rev, cpu_h, max_len):
             continue
         ml = max_len or harnesses[h]["max_len"]
         env = dict(os.environ, LLVM_PROFILE_FILE=os.path.join(prof, h + "_%m.profraw"), CUDA_VISIBLE_DEVICES="")
-        # -runs=0 with a corpus dir: libFuzzer executes every file once and exits. -timeout is generous: no sanitizers here.
-        run([binp, "-runs=0", f"-max_len={ml}", "-timeout=60", cdir], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # The cov build has no sanitizer, so a corpus file that only misbehaves under ASan's allocator layout (an uninitialised read, say)
+        # can SEGV here. Work on a hard-linked copy of the corpus, drop the file that crashed and replay again; the number of dropped
+        # files is reported (summ["excluded_inputs"]) so the loss is visible. Never touch the real corpus.
+        excluded += replay_dir(binp, ml, cdir, os.path.join(work, "in", d), work, env)
         used.append(h)
         if binp not in objs:
             objs.append(binp)
     pd = os.path.join(work, "all.profdata")
     merge(prof, pd)
     summ = summarize(export_summary(pd, objs), src_dir(rev))
-    return write_rows(name, rev, os.path.relpath(corpus_root, ROOT), len(used), cpu_h, summ)
+    summ["excluded_inputs"] = excluded
+    shutil.rmtree(os.path.join(work, "in"), ignore_errors=True)
+    shutil.rmtree(prof, ignore_errors=True)       # raw profiles are large and not needed once merged
+    return summ, len(used)
+
+
+def stage(name, corpus_root, rev, cpu_h, max_len):
+    summ, n = replay_stage(name, corpus_root, rev, max_len)
+    return write_rows(name, rev, os.path.relpath(corpus_root, ROOT), n, cpu_h, summ)
 
 
 def main():

@@ -59,3 +59,23 @@ def test_whole_archive_counts_unexecuted_files_as_zero():
         assert files["gme/Nsf_Emu.cpp"]["lines_cov"] > 50
         assert 0 < s["core"]["lines_cov"] < s["core"]["lines_total"]
         assert not any(k.startswith("fuzz/") or "zlib" in k for k in files)
+
+
+def test_replay_dir_drops_the_input_that_crashes_and_leaves_the_corpus_alone(tmp_path):
+    """A fake harness that "crashes" (exit 1, writes crash-<sha1>) on the file containing BAD: the replay must drop that file from
+    its working copy, count it, and finish; the real corpus directory keeps all three files."""
+    import hashlib
+    fakebin = tmp_path / "fuzz_x"
+    fakebin.write_text('#!/bin/bash\nfor a in "$@"; do case "$a" in -artifact_prefix=*) P="${a#-artifact_prefix=}";; /*) D="$a";; esac; done\n'
+                       'for f in "$D"/*; do if grep -q BAD "$f"; then h=$(sha1sum "$f" | cut -d" " -f1); echo x > "${P}crash-$h"; exit 1; fi; done\nexit 0\n')
+    fakebin.chmod(0o755)
+    corpus = tmp_path / "corpus"
+    corpus.mkdir()
+    for n, body in (("a", b"ok1"), ("b", b"BAD input"), ("c", b"ok2")):
+        (corpus / n).write_bytes(body)
+    work = tmp_path / "work"
+    work.mkdir()
+    n = cov.replay_dir(str(fakebin), 100, str(corpus), str(work / "in"), str(work), dict(os.environ))
+    assert n == 1
+    assert sorted(os.listdir(work / "in")) == ["a", "c"]
+    assert sorted(os.listdir(corpus)) == ["a", "b", "c"]

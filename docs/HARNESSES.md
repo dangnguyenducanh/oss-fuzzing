@@ -1,8 +1,9 @@
 # Harnesses
 
 All harnesses call only the public C API in `gme/gme.h` and live in `fuzz/`. Shared code is `fuzz/common.h`;
-`fuzz/fuzz_format.cc` is compiled once per file type (`-DFMT=NSF` and so on). Round 1 has 13 targets. The four
-API-level targets (`fuzz_m3u`, `fuzz_tracks`, `fuzz_reader`, `fuzz_control`) are added in round 2.
+`fuzz/fuzz_format.cc` is compiled once per file type (`-DFMT=NSF` and so on). Round 1 has 14 targets (12 format
+harnesses, `fuzz_open_any` and `fuzz_m3u`). The three other API-level targets (`fuzz_tracks`, `fuzz_reader`, `fuzz_control`)
+are added in round 2.
 
 ## Rules every harness follows
 
@@ -54,6 +55,24 @@ not tested here. `fuzz_open_any` covers that.
 
 The obvious single harness: `gme_identify_header` (4 bytes, if the input has them) then `gme_open_data` for the info pass
 and for the playback pass, no tag fix-up. It is kept as arm "U" of the ablation, the baseline the format harnesses must beat.
+
+## `fuzz_m3u`
+
+API under test: `gme_load_m3u_data`, then `gme_track_count`, `gme_track_info` (up to 16 entries), `gme_start_track` and one
+`gme_play` on the first and last playlist entry, then `gme_clear_playlist`. The M3U parser (`M3u_Playlist.cpp`, about 500 lines) edits
+its private copy of the text in place: comment fields (`# Game:` style and `# @TITLE` style, plus a continuation line), `file::TYPE`
+suffixes, decimal or `$hex` track numbers, escaped commas, times such as `1:30.500`, intro/loop markers. The music file the playlist
+belongs to is not the interesting input, so a valid 3-track NSF (`seeds/nsf/tracks3.bin`, compiled in through a header that
+`build.sh` generates) is loaded first and the whole fuzz input is the playlist. Precondition from `gme.h`: the playlist "must be
+done after loading music"; every track index passed on is below `gme_track_count`, which the playlist can change. `-max_len` is 4096.
+Measured: about 3,400 execs per second per core on its three seeds with the dictionary, with no finding in 20 s.
+
+## Build flags
+
+All flavours are compiled with `-DNDEBUG`, as CMake's Release and RelWithDebInfo builds do. With asserts on, libgme aborts at the
+first violated invariant, which is a denial of service in debug builds only, and the memory error the assert was guarding is never
+reached. Several of the 0.6.6 fixes replaced an assert with a real check ("Even at release builds!"). A 5-minute ablation run with
+asserts on spent most of its time restarting after `SIGABRT` on one of them, so the runs were discarded and repeated with `NDEBUG`.
 
 ## Seeds and dictionaries
 

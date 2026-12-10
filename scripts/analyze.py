@@ -4,6 +4,9 @@
   python scripts/analyze.py cpu                    results/cpu_ledger.csv + totals by arm
   python scripts/analyze.py speed                  results/harness_speed.csv (latest 60 s pinned run per harness + valid-seed replay time) and harness_speed_all_runs.csv
   python scripts/analyze.py lever [--prefix cmp-]  results/lever_nocmp.csv (fuzz vs fuzz-nocmp throughput experiment)
+  python scripts/analyze.py ablation               results/ablation_summary.csv (SPEC table 3) from results/ablation.csv and known_bugs.csv
+  python scripts/analyze.py ablation_harness       results/ablation_by_harness.csv: final libFuzzer edge count and execs of every ablation job
+  python scripts/analyze.py r1                     results/r1_harness.csv (SPEC table 2, round 1 columns) from the r1 jobs and private/triage/r1
 
 Timing numbers are printed with the load average at job start: the host runs at load 30-50 on 24 cores and another user's
 process shares cores 8-12 at times, so wall-clock exec/s understates; exec per CPU-second (user+sys) is the robust figure.
@@ -40,11 +43,6 @@ def job_lines(job):
         n, cov, ft, corp, eps, oom, to, cr, t = map(int, m.groups())
         out.append(dict(execs=n, cov=cov, ft=ft, corp=corp, eps=eps, oom=oom, timeout=to, crash=cr, t=t))
     return out
-
-
-def n_artifacts(job):
-    d = os.path.join(ROOT, "private", "crashes", job)
-    return len(os.listdir(d)) if os.path.isdir(d) else 0
 
 
 def cmd_cpu(_):
@@ -99,7 +97,7 @@ def speed_row(job, r):
     eps = [x["eps"] for x in lines]
     return dict(job=job, harness=r["harness"], wall_s=r["wall_s"], cpu_s=f"{cpu:.1f}", cpu_over_wall=r["ratio"], execs=execs,
                 exec_per_cpu_s=round(execs / cpu, 1) if cpu else "", median_job_exec_per_s=statistics.median(eps) if eps else "",
-                edges_final=lines[-1]["cov"] if lines else "", artifacts_saved=n_artifacts(job), load1_at_start=r["load1"], note=r["note"])
+                edges_final=lines[-1]["cov"] if lines else "", load1_at_start=r["load1"], note=r["note"])
 
 
 def cmd_speed(a):
@@ -130,7 +128,7 @@ def cmd_speed(a):
         rows.append(row)
     write(os.path.join(ROOT, "results", "harness_speed.csv"), rows)
     for r in rows:
-        print(f"{r['harness']:15s} execs {r['execs']:>6} cpu {r['cpu_s']:>6}s  {r['exec_per_cpu_s']:>7} exec/cpu-s  artifacts {r['artifacts_saved']:>4}  seed med {r['seed_replay_median_ms']} ms  load {r['load1_at_start']}")
+        print(f"{r['harness']:15s} execs {r['execs']:>6} cpu {r['cpu_s']:>6}s  {r['exec_per_cpu_s']:>7} exec/cpu-s  seed med {r['seed_replay_median_ms']} ms  load {r['load1_at_start']}")
 
 
 def cmd_lever(a):
@@ -143,12 +141,83 @@ def cmd_lever(a):
         cpu = float(r["user_s"]) + float(r["sys_s"])
         rows.append(dict(job=job, harness=r["harness"], build="fuzz-nocmp" if "nocmp" in job else "fuzz", cpu_s=f"{cpu:.1f}",
                          execs=r["execs"], exec_per_cpu_s=round(int(r["execs"] or 0) / cpu, 1) if cpu else "",
-                         edges_final=lines[-1]["cov"] if lines else "", artifacts_saved=n_artifacts(job), load1_at_start=r["load1"]))
+                         edges_final=lines[-1]["cov"] if lines else "", load1_at_start=r["load1"]))
     with open(os.path.join(ROOT, "results", "lever_nocmp.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
     for r in rows:
+        print(r)
+
+
+def cmd_ablation(_):
+    """One row per arm: both repetitions side by side. Coverage and edges are the 100 % snapshots; rediscovery counts are distinct
+    fix commits of results/known_bug_candidates.csv that the arm's jobs hit (results/known_bugs.csv), and the median is over
+    the repetitions that found at least one, in CPU-seconds inside the job that found it."""
+    ab = list(csv.DictReader(open(os.path.join(ROOT, "results", "ablation.csv"))))
+    kb = list(csv.DictReader(open(os.path.join(ROOT, "results", "known_bugs.csv"))))
+    cands = {r["fix_commit"] for r in csv.DictReader(open(os.path.join(ROOT, "results", "known_bug_candidates.csv")))}
+    out = []
+    for arm in ["U", "P", "PS", "PSD"]:
+        full = {int(r["rep"]): r for r in ab if r["arm"] == arm and r["pct_of_budget"] == "100"}
+        row = dict(arm=arm, harnesses=full[1]["harnesses"], cpu_h_per_rep=full[1]["cpu_h"], cpu_h_total=round(2 * float(full[1]["cpu_h"]), 3))
+        for rep in (1, 2):
+            row[f"core_line_pct_r{rep}"] = full[rep]["core_line_pct"]
+            row[f"edges_r{rep}"] = full[rep]["edges_sum_of_harnesses"]
+            seen = [(r["fix_commit"], r[f"{arm}_r{rep}_cpu_s"]) for r in kb if r[f"{arm}_r{rep}_cpu_s"]]
+            row[f"known_bugs_r{rep}"] = sum(1 for c, _ in seen if c in cands)
+            row[f"known_bugs_incl_non_candidates_r{rep}"] = len(seen)
+            row[f"first_hit_cpu_s_r{rep}"] = min((float(v.rstrip("*")) for c, v in seen), default="")
+        out.append(row)
+    with open(os.path.join(ROOT, "results", "ablation_summary.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, list(out[0].keys()))
+        w.writeheader()
+        w.writerows(out)
+    for r in out:
+        print(r)
+
+
+def cmd_ablation_harness(_):
+    """Per harness, arm and repetition: edges (libFuzzer's own count, '#N: cov:' of the last progress line), execs and CPU-seconds.
+    This is where H2 is read: which harnesses gain from seeds, which from dictionaries."""
+    out = []
+    for job, r in sorted(last_row_per_job(read_ledger()).items()):
+        if not (job.startswith("abl-") and r["arm"] in ("abl-U", "abl-P", "abl-PS", "abl-PSD")):
+            continue
+        lines = job_lines(job)
+        cpu = float(r["user_s"]) + float(r["sys_s"])
+        out.append(dict(harness=r["harness"], arm=r["arm"].replace("abl-", ""), rep=r["rep"], cpu_s=f"{cpu:.0f}", execs=r["execs"],
+                        exec_per_cpu_s=round(int(r["execs"] or 0) / cpu, 1) if cpu else "", edges_final=lines[-1]["cov"] if lines else "",
+                        load1_at_start=r["load1"]))
+    out.sort(key=lambda x: (x["harness"], ["U", "P", "PS", "PSD"].index(x["arm"]), x["rep"]))
+    with open(os.path.join(ROOT, "results", "ablation_by_harness.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, list(out[0].keys()))
+        w.writeheader()
+        w.writerows(out)
+    print(f"{len(out)} rows")
+
+
+def cmd_r1(_):
+    import yaml
+    # No per-harness counts of artifacts, crash states or slow units here: that would name the component of an unfixed bug. Class counts are
+    # in results/triage_r1.csv (by class and arm only); per-harness numbers stay in private/triage/r1.
+    ledger = last_row_per_job(read_ledger())
+    hy = yaml.safe_load(open(os.path.join(ROOT, "scripts", "jobs", "harnesses.yaml")))
+    out = []
+    for job, r in sorted(ledger.items()):
+        if not job.startswith("r1-"):
+            continue
+        h = r["harness"]
+        lines = job_lines(job)
+        cpu = float(r["user_s"]) + float(r["sys_s"])
+        out.append(dict(harness=h, seeds=" ".join(hy[h]["seeds"]), dict=hy[h]["dict"] or "none", cpu_h=round(cpu / 3600, 3), execs=r["execs"],
+                        exec_per_cpu_s=round(int(r["execs"] or 0) / cpu, 1) if cpu else "", edges_final=lines[-1]["cov"] if lines else "",
+                        load1_at_start=r["load1"]))
+    with open(os.path.join(ROOT, "results", "r1_harness.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, list(out[0].keys()))
+        w.writeheader()
+        w.writerows(out)
+    for r in out:
         print(r)
 
 
@@ -158,5 +227,6 @@ if __name__ == "__main__":
     sub.add_parser("cpu")
     s = sub.add_parser("speed"); s.add_argument("--prefixes", nargs="+", default=["speed-", "speed2-", "speed3-"])
     l = sub.add_parser("lever"); l.add_argument("--prefix", default="cmp-")
+    sub.add_parser("ablation"); sub.add_parser("ablation_harness"); sub.add_parser("r1")
     a = ap.parse_args()
-    {"cpu": cmd_cpu, "speed": cmd_speed, "lever": cmd_lever}[a.cmd](a)
+    {"cpu": cmd_cpu, "speed": cmd_speed, "lever": cmd_lever, "ablation": cmd_ablation, "ablation_harness": cmd_ablation_harness, "r1": cmd_r1}[a.cmd](a)

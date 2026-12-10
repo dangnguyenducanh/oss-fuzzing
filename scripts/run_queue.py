@@ -203,6 +203,7 @@ def run(jobs_file):
             p, job, t0, logf, load1, start = st["p"], st["job"], st["t0"], st["logf"], st["load1"], st["start"]
             if p.poll() is None and "cpu_s" in job:
                 cpu = group_cpu_s(p.pid)
+                st["last_cpu"] = cpu
                 if time.time() - st["last_tl"] >= 10:      # timeline (wall, cpu) for snapshots at fractions of the CPU budget
                     st["last_tl"] = time.time()
                     with open(st["timeline"], "a") as tl:
@@ -220,11 +221,15 @@ def run(jobs_file):
                 continue
             text = open(logf, errors="replace").read()
             t = parse_time_line(text)
-            wall, user, sys_ = t if t else (time.time() - t0, 0.0, 0.0)
+            # A job killed after the SIGINT grace period leaves no TIME line (GNU time is killed with it). Its CPU is then the last value
+            # the runner read from /proc (at most 10 s old), counted as user time; the note says so. Seen once: abl-PS-r1-fuzz_vgz.
+            wall, user, sys_ = t if t else (time.time() - t0, st.get("last_cpu", 0.0), 0.0)
             ok, r = ratio_ok(user, sys_, wall)
             # ratio < 0.8: another process shared the core (the host load is 30-50 on 24 cores), so wall-clock figures are
             # inflated while (user+sys) is still the CPU actually consumed. ratio > 1.05 would mean the accounting is wrong.
             note = "" if ok else (f"core shared with other load (cpu/wall {r:.2f})" if r < RATIO_OK[0] else f"ACCOUNTING SUSPECT cpu/wall {r:.2f}")
+            if not t:
+                note += " no TIME line: CPU taken from /proc"
             if over:
                 note += " killed (wall limit, or 90 s after the CPU-budget SIGINT)"
             row = dict(job=job["name"], harness=job["harness"], arm=job.get("arm", ""), rep=job.get("rep", 1), start=start,
