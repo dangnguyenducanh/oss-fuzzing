@@ -1,0 +1,13 @@
+# UBSan ignorelist for the fuzz flavour (libgme objects only). Keep it short; every entry is a decision in PROGRESS.md.
+#
+# Ay_Cpu.cpp and Kss_Cpu.cpp: the two Z80 cores reads registers through `#define R8(n, offset) ((r8_ - offset) [n])`, i.e. it forms a
+# pointer *before* the array and indexes back into it. The final address is always inside r8_, so nothing is read out
+# of bounds, but UBSan's array-bounds check reports "index -8 out of bounds" on the first `OUT (C),r` (and
+# every other register-indexed opcode) of every AY and KSS file, so with halt_on_error those harnesses would stop at their seeds.
+# ASan still watches the same memory. Only the `bounds` family is silenced, only for these two files (Gb_Cpu.cpp uses plain r8_[n] and is not affected).
+[bounds]
+src:*/gme/Ay_Cpu.cpp
+src:*/gme/Kss_Cpu.cpp
+[array-bounds]
+src:*/gme/Ay_Cpu.cpp
+src:*/gme/Kss_Cpu.cpp

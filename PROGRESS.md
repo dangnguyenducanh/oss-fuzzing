@@ -299,8 +299,8 @@ re-verified what the milestones need (regression run, novelty check against fres
 
 | class | count | status |
 |---|---|---|
-| null or wild pointer dereference | 1 | reported: pending (owner) |
-| out-of-bounds read | 2 | reported: pending (owner) |
+| null or wild pointer dereference | 1 | report drafted, not yet sent |
+| out-of-bounds read | 2 | report drafted, not yet sent |
 | out-of-bounds read | 2 | already public (reproduced, not counted) |
 | slow input or hang | 2 | not counted |
 | undefined behaviour only | 5 | not counted |

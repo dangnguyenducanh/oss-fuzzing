@@ -503,7 +503,7 @@ oss-fuzzing/
 | **[Y]%** | `Y_all` core line coverage of upstream tests and demos (section 5.6) | `coverage.py baseline` | state as "upstream tests and demos"; if `Y_all` is tiny (the demos run one NSF and one VGZ), say so, do not hide it |
 | **[Z]%** | core line coverage of the union of all final corpora (`C2`), same script | `coverage.py stage C2` | if Z < Y (impossible unless a bug), fix the script |
 | **[K]** memory-safety bugs | root causes that pass step 8 of 5.7 as `new`, are in a "yes" row of the class table, have a regression test (M7) and a draft report (M8) | `private/FINDINGS.md`, public count in `findings_summary.csv` | K = 0 → "fuzzed ... reproduced R memory-safety bugs already fixed in 0.6.6 and found no new ones in X CPU-hours" (this is the E2 result); K counts only new ones and R is stated separately; "found" is never used for public or already-fixed bugs |
-| **"reported through coordinated disclosure"** | only true after the owner sends the reports; the repo never sends | owner action; README status stays `reported: pending (owner)` | reword to **"prepared K disclosure reports to the project's SECURITY.md"** until sent |
+| **"reported through coordinated disclosure"** | only true after the owner sends the reports; the repo never sends | owner action; README status stays `report drafted, not yet sent` | reword to **"prepared K disclosure reports to the project's SECURITY.md"** until sent |
 | **[M] fixed upstream** | root causes of K whose fix is in upstream history when the README is written (check `git log` on the target branch at writing time) | `git fetch` + novelty check rerun at M9 | default 0: write "0 fixed so far" or drop the clause; never claim a fix the owner has not seen |
 | **[CVE-ID]** | assigned by MITRE/GitHub after the owner reports; none at writing | owner | omit the parenthesis until a real ID exists |
 
@@ -545,7 +545,7 @@ Rows: `Upstream tests+demos (Y_all)`, `Upstream ctest only (Y_ctest)`, `C1 round
 
 **Table 4, coverage by file group.** `Group (formats loaders / CPU emulators / sound chips / core (Music_Emu, Blip, Effects) / tag+M3U / data readers / ext) | lines | Y_all % | C1 % | C2 %`.
 
-**Table 5, findings (public).** `Class | count | status`. Status values: `reported: pending (owner)`, `fixed upstream`,
+**Table 5, findings (public).** `Class | count | status`. Status values: `report drafted, not yet sent`, `fixed upstream`,
 `already public/fixed before my report (reproduced, not counted)`. No component names, no lines, for unfixed bugs.
 
 **Key plot** `results/fig_coverage_vs_cpu.png` (matplotlib; one PNG, light and dark safe colours, labelled axes, units):
@@ -670,7 +670,7 @@ commit; `build.sh` that builds libgme with `$CFLAGS/$CXXFLAGS`, compiles each ha
 zips the seeds into `$OUT/<target>_seed_corpus.zip`, copies dictionaries as `<target>.dict` and writes `.options` with
 `max_len`); build it in the base-builder image on cores 8-12 and run each target `-runs=100`; README (results table first,
 Mermaid architecture diagram, key plot, method, harness design, coverage table, findings table with only counts and the
-status `reported: pending (owner)`, "What didn't work" with numbers including harness-caused crashes and the dead ends of
+status `report drafted, not yet sent`, "What didn't work" with numbers including harness-caused crashes and the dead ends of
 the throughput work, reproduce steps with generic commands, limits: default YM2612 core, 3 short play calls, one
 host, 2 reps, no human review of the claim "new" beyond the novelty check); fill the CV bullet with measured values and
 reworded clauses per section 8; `docker rmi` own images, `docker compose -p oss-fuzzing down -v` if used; final

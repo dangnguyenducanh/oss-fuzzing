@@ -11,7 +11,7 @@ def row(**kw):
 
 
 def test_new_memory_bug_with_test_and_report_counts():
-    assert findings.status_of(row()) == "reported: pending (owner)"
+    assert findings.status_of(row()) == "report drafted, not yet sent"
 
 
 def test_new_bug_without_regression_or_report_is_incomplete_not_counted():
@@ -33,7 +33,7 @@ def test_non_memory_classes_are_listed_under_their_own_reason():
 
 def test_summary_groups_by_class_and_status_and_has_no_other_columns():
     rows = [row(id="a"), row(id="b"), row(id="c", verdict="already-public")]
-    assert findings.summarize(rows) == [("oob-read", 1, "already public (reproduced, not counted)"), ("oob-read", 2, "reported: pending (owner)")]
+    assert findings.summarize(rows) == [("oob-read", 1, "already public (reproduced, not counted)"), ("oob-read", 2, "report drafted, not yet sent")]
 
 
 DOCS = [("#1", "OPEN", "heap overflow in Foo::bar", "heap overflow in Foo::bar\nthe call Foo::bar reads past the end"),

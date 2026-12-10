@@ -7,7 +7,7 @@ private/findings.csv has one row per root cause (never committed; it names compo
   id, class (a class of SPEC 5.7 step 6), counts_toward_k (yes|no), verdict, upstream_status, regression (pass|fail|none), report, note
 verdict: new | already-public | already-fixed | not-a-memory-bug.  upstream_status: unreported | public-unfixed | fixed.
 The public CSV groups by (class, status) where status is
-  "reported: pending (owner)"                              verdict new, memory-safety class, a draft report exists
+  "report drafted, not yet sent"                              verdict new, memory-safety class, a draft report exists
   "already public (reproduced, not counted)"               verdict already-public
   "fixed upstream (reproduced, not counted)"               verdict already-fixed
   "not counted: <reason>"                                  everything else (undefined behaviour only, slow input, unbounded allocation, ...)
@@ -26,7 +26,7 @@ OUT = os.path.join(ROOT, "results", "findings_summary.csv")
 def status_of(r):
     if r["counts_toward_k"] == "yes" and r["verdict"] == "new":
         if r["regression"] == "pass" and r["report"]:
-            return "reported: pending (owner)"
+            return "report drafted, not yet sent"
         return "incomplete (no regression test or no report yet)"
     if r["verdict"] == "already-public":
         return "already public (reproduced, not counted)"
@@ -56,7 +56,7 @@ def main():
         w = csv.writer(f)
         w.writerow(["class", "count", "status"])
         w.writerows(res)
-    k = sum(1 for r in rows if status_of(r) == "reported: pending (owner)")
+    k = sum(1 for r in rows if status_of(r) == "report drafted, not yet sent")
     print(f"{len(rows)} root causes, K = {k}; wrote {OUT}")
     for c, n, s in res:
         print(f"  {c:24s} {n}  {s}")

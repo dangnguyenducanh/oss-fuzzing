@@ -1,0 +1,12 @@
+homepage: "https://github.com/libgme/game-music-emu"
+language: c++
+# Address that receives build-failure and crash mails. Left for whoever submits the project: it has to be a real, reachable address.
+primary_contact: "SET-BEFORE-SUBMITTING@example.invalid"
+main_repo: "https://github.com/libgme/game-music-emu.git"
+sanitizers:
+  - address
+  - undefined
+fuzzing_engines:
+  - libfuzzer
+architectures:
+  - x86_64
