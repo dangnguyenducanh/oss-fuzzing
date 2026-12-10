@@ -26,8 +26,9 @@ def test_public_and_fixed_are_reproduced_not_counted():
 
 def test_non_memory_classes_are_listed_under_their_own_reason():
     assert findings.status_of(row(cls="ub-non-memory", counts_toward_k="no", verdict="not-a-memory-bug")) == "not counted: undefined behaviour only"
-    assert findings.status_of(row(cls="slow-or-hang", counts_toward_k="no", verdict="not-a-memory-bug")) == "not counted: slow input"
+    assert findings.status_of(row(cls="slow-or-hang", counts_toward_k="no", verdict="not-a-memory-bug")) == "not counted: slow input or hang"
     assert findings.status_of(row(cls="unbounded-allocation", counts_toward_k="no", verdict="not-a-memory-bug")) == "not counted: unbounded allocation"
+    assert findings.status_of(row(cls="leak", counts_toward_k="no", verdict="not-a-memory-bug")) == "not counted: leak"
 
 
 def test_summary_groups_by_class_and_status_and_has_no_other_columns():

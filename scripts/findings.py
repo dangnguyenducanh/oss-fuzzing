@@ -33,8 +33,9 @@ def status_of(r):
     if r["verdict"] == "already-fixed":
         return "fixed upstream (reproduced, not counted)"
     return "not counted: " + ("undefined behaviour only" if r["class"] == "ub-non-memory" else
-                              "slow input" if r["class"] == "slow-or-hang" else
+                              "slow input or hang" if r["class"] == "slow-or-hang" else
                               "unbounded allocation" if r["class"] == "unbounded-allocation" else
+                              "leak" if r["class"] == "leak" else
                               "not a memory-safety class" if r["counts_toward_k"] != "yes" else "see register")
 
 

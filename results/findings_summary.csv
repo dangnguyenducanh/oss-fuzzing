@@ -1,0 +1,8 @@
+class,count,status
+leak,1,not counted: leak
+null-or-wild-deref,1,reported: pending (owner)
+oob-read,2,"already public (reproduced, not counted)"
+oob-read,2,reported: pending (owner)
+slow-or-hang,2,not counted: slow input or hang
+ub-non-memory,5,not counted: undefined behaviour only
+unbounded-allocation,2,not counted: unbounded allocation
