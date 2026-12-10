@@ -1,0 +1,61 @@
+"""Coverage method checks (SPEC 5.6): the denominator contains files nothing executes, and the filter is by path prefix."""
+import os
+import subprocess
+import tempfile
+
+import pytest
+
+from conftest import ROOT
+import importlib.util
+
+# scripts/coverage.py has the same name as the third-party `coverage` package, so load it by path under another name.
+_spec = importlib.util.spec_from_file_location("gme_coverage", os.path.join(ROOT, "scripts", "coverage.py"))
+cov = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(cov)
+
+
+def fake(name, lines_cov, lines_total):
+    return {"filename": name, "summary": {"lines": {"covered": lines_cov, "count": lines_total},
+                                          "functions": {"covered": 1 if lines_cov else 0, "count": 1},
+                                          "regions": {"covered": lines_cov, "count": lines_total}}}
+
+
+def test_summarize_filters_by_prefix_and_splits_ext(tmp_path):
+    src = str(tmp_path / "gme-src")
+    os.makedirs(os.path.join(src, "gme", "ext"))
+    export = {"data": [{"files": [
+        fake(f"{src}/gme/Nsf_Emu.cpp", 50, 100),
+        fake(f"{src}/gme/Spc_Emu.cpp", 0, 40),                    # never executed: must stay in the denominator
+        fake(f"{src}/gme/ext/emu2413.c", 10, 20),
+        fake("/repo/fuzz/fuzz_format.cc", 30, 30),                # harness: excluded
+        fake(f"{src}/gme-extra/other.cpp", 5, 5),                 # shares the string prefix "gme" but not the path prefix
+        fake("/usr/include/c++/v1/vector", 9, 9),                 # system header: excluded
+    ]}]}
+    s = cov.summarize(export, src)
+    assert s["core"]["lines_total"] == 140 and s["core"]["lines_cov"] == 50
+    assert s["coreext"]["lines_total"] == 160 and s["coreext"]["lines_cov"] == 60
+    assert "gme/Spc_Emu.cpp" in s["files"] and s["files"]["gme/Spc_Emu.cpp"]["lines_cov"] == 0
+    assert len(s["files"]) == 3
+
+
+COV_BIN = os.path.join(ROOT, "data", "build", "head", "cov", "bin", "fuzz_open_any")
+
+
+@pytest.mark.skipif(not os.path.exists(COV_BIN), reason="run scripts/build.sh cov first")
+def test_whole_archive_counts_unexecuted_files_as_zero():
+    """Run the cov harness on ONE nsf file; the SPC/SAP/AY loaders never run but must appear with 0 covered lines."""
+    with tempfile.TemporaryDirectory() as d:
+        corp = os.path.join(d, "c"); prof = os.path.join(d, "p"); os.makedirs(corp); os.makedirs(prof)
+        data = open(os.path.join(ROOT, "seeds", "nsf", "basic.bin"), "rb").read()
+        open(os.path.join(corp, "a"), "wb").write(data)
+        env = dict(os.environ, LLVM_PROFILE_FILE=os.path.join(prof, "x_%m.profraw"))
+        subprocess.run([COV_BIN, "-runs=0", corp], env=env, check=True, capture_output=True)
+        cov.merge(prof, os.path.join(d, "a.profdata"))
+        s = cov.summarize(cov.export_summary(os.path.join(d, "a.profdata"), [COV_BIN]), cov.src_dir("head"))
+        files = s["files"]
+        for name in ("gme/Spc_Emu.cpp", "gme/Sap_Emu.cpp", "gme/Ay_Emu.cpp", "gme/Vgm_Emu.cpp"):
+            assert name in files and files[name]["lines_total"] > 20, f"{name} missing from the denominator"
+            assert files[name]["lines_cov"] == 0, f"{name} executed by an nsf-only input?"
+        assert files["gme/Nsf_Emu.cpp"]["lines_cov"] > 50
+        assert 0 < s["core"]["lines_cov"] < s["core"]["lines_total"]
+        assert not any(k.startswith("fuzz/") or "zlib" in k for k in files)
