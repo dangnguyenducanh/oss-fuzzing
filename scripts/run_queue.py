@@ -39,6 +39,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(ROOT, "logs", "cpu_ledger.csv")
 FIELDS = ["job", "harness", "arm", "rep", "start", "wall_s", "user_s", "sys_s", "cpu_h", "execs", "load1", "exit", "ratio", "note"]
 CORES = [8, 9, 10, 11, 12]           # the project's own cores; nothing else may be used
+if os.environ.get("OSSF_CORES"):     # a subset of them, for a second queue that fills cores the first queue no longer uses (never a core outside 8-12)
+    CORES = [c for c in map(int, os.environ["OSSF_CORES"].split(",")) if c in CORES]
 CAP_H = 38.0                          # versions.env CPU_HARD_CAP_H (brief limit 40)
 RATIO_OK = (0.8, 1.05)
 

@@ -69,3 +69,15 @@ def test_group_cpu_counts_a_busy_process_and_its_waited_children(tmp_path):
 def test_cpu_budget_is_what_a_job_reserves():
     assert rq.job_cpu_budget_h({"budget_s": 9999, "cpu_s": 3600}) == 1.0
     assert rq.job_cpu_budget_h({"budget_s": 1800}) == 0.5
+
+
+def test_core_subset_from_environment_never_leaves_the_project_cores(monkeypatch):
+    """OSSF_CORES lets a second queue use a core the first no longer needs; a core outside 8-12 is dropped, not used."""
+    import importlib
+    monkeypatch.setenv("OSSF_CORES", "12,3,7")
+    try:
+        assert importlib.reload(rq).CORES == [12]
+    finally:
+        monkeypatch.delenv("OSSF_CORES")
+        importlib.reload(rq)
+    assert rq.CORES == [8, 9, 10, 11, 12]

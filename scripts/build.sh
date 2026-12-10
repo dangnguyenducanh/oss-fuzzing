@@ -33,7 +33,7 @@ if [ "$REV" = head ]; then SRC="$DATA/gme-src"; else SRC="$DATA/gme-$REV"; fi
 TAG="$REV"
 if [ -n "$PATCHES" ]; then
   # Patch a private copy so the pinned clone is never modified.
-  TAG="$REV-patched"; PSRC="$DATA/build/$TAG/src"
+  TAG="${BUILD_TAG:-$REV-patched}"; PSRC="$DATA/build/$TAG/src"   # BUILD_TAG: build next to a running campaign without replacing its binaries
   rm -rf "$PSRC"; mkdir -p "$PSRC"; cp -r "$SRC/gme" "$SRC/CMakeLists.txt" "$SRC/cmake" "$PSRC/"
   for p in $(ls "$PATCHES"/*.patch 2>/dev/null | sort); do patch -s -p1 -d "$PSRC" < "$p"; done
   SRC="$PSRC"

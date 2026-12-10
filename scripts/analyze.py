@@ -7,7 +7,7 @@
   python scripts/analyze.py ablation               results/ablation_summary.csv (SPEC table 3) from results/ablation.csv and known_bugs.csv
   python scripts/analyze.py ablation_harness       results/ablation_by_harness.csv: final libFuzzer edge count and execs of every ablation job
   python scripts/analyze.py groups                 results/coverage_by_group.csv (SPEC table 4): line coverage by file group for the head stages
-  python scripts/analyze.py r1                     results/r1_harness.csv (SPEC table 2, round 1 columns) from the r1 jobs and private/triage/r1
+  python scripts/analyze.py r1|r2                  results/r1_harness.csv or r2_harness.csv (SPEC table 2, round 1 columns) from the r1 jobs and private/triage/r1
 
 Timing numbers are printed with the load average at job start: the host runs at load 30-50 on 24 cores and another user's
 process shares cores 8-12 at times, so wall-clock exec/s understates; exec per CPU-second (user+sys) is the robust figure.
@@ -210,9 +210,9 @@ GROUPS = [   # first match wins; paths are relative to the source root, as in re
 
 
 def cmd_groups(_):
-    """Core line coverage by file group, for the stages Y_all (upstream tests and demos), S0 (seeds replayed once) and C1 (round 1), all on head."""
+    """Core line coverage by file group, for the stages Y_all (upstream tests and demos), S0 (seeds replayed once), C1 (round 1) and C2 (round 2 added), all on head."""
     import re
-    stages = ["Y_all", "S0", "C1"]
+    stages = ["Y_all", "S0", "C1", "C2"]
     st = {r["stage"]: r for r in csv.DictReader(open(os.path.join(ROOT, "results", "coverage_stages.csv"))) if r["rev"] == "head"}
     stages = [x for x in stages if x in st]
     files = {x: {r["file"]: r for r in csv.DictReader(open(os.path.join(ROOT, "results", "coverage_by_file.csv"))) if r["stage"] == x and r["rev"] == "head"} for x in stages}
@@ -245,23 +245,29 @@ def cmd_groups(_):
 GROUP_SEEN = set()
 
 
-def cmd_r1(_):
+def cmd_round(a):
+    """results/<round>_harness.csv: one row per harness of round r1 or r2 (CPU, execs, exec per CPU-s, final edge count).
+    A round-2 harness may have been run in two parts (job names r2-... and r2b-...: the control job was stopped once to fix the harness's
+    cost accounting and continued on the same corpus); CPU and execs are summed, the edge count is the last part's."""
     import yaml
     # No per-harness counts of artifacts, crash states or slow units here: that would name the component of an unfixed bug. Class counts are
-    # in results/triage_r1.csv (by class and arm only); per-harness numbers stay in private/triage/r1.
+    # in results/triage_<round>.csv (by class and arm only); per-harness numbers stay in private/triage/<round>.
+    rnd = a.cmd
     ledger = last_row_per_job(read_ledger())
     hy = yaml.safe_load(open(os.path.join(ROOT, "scripts", "jobs", "harnesses.yaml")))
-    out = []
+    parts = {}
     for job, r in sorted(ledger.items()):
-        if not job.startswith("r1-"):
-            continue
-        h = r["harness"]
-        lines = job_lines(job)
-        cpu = float(r["user_s"]) + float(r["sys_s"])
-        out.append(dict(harness=h, seeds=" ".join(hy[h]["seeds"]), dict=hy[h]["dict"] or "none", cpu_h=round(cpu / 3600, 3), execs=r["execs"],
-                        exec_per_cpu_s=round(int(r["execs"] or 0) / cpu, 1) if cpu else "", edges_final=lines[-1]["cov"] if lines else "",
-                        load1_at_start=r["load1"]))
-    with open(os.path.join(ROOT, "results", "r1_harness.csv"), "w", newline="") as f:
+        if job.startswith(rnd + "-") or job.startswith(rnd + "b-"):
+            parts.setdefault(r["harness"], []).append((job, r))
+    out = []
+    for h, js in sorted(parts.items()):
+        cpu = sum(float(r["user_s"]) + float(r["sys_s"]) for _, r in js)
+        execs = sum(int(r["execs"] or 0) for _, r in js)
+        lines = job_lines(sorted(js)[-1][0])        # "r2-x" sorts before "r2b-x": the last part holds the final count
+        out.append(dict(harness=h, seeds=" ".join(hy[h]["seeds"]), dict=hy[h]["dict"] or "none", cpu_h=round(cpu / 3600, 3), execs=execs,
+                        exec_per_cpu_s=round(execs / cpu, 1) if cpu else "", edges_final=lines[-1]["cov"] if lines else "",
+                        load1_at_start=js[0][1]["load1"], parts=len(js)))
+    with open(os.path.join(ROOT, "results", f"{rnd}_harness.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, list(out[0].keys()))
         w.writeheader()
         w.writerows(out)
@@ -275,6 +281,6 @@ if __name__ == "__main__":
     sub.add_parser("cpu")
     s = sub.add_parser("speed"); s.add_argument("--prefixes", nargs="+", default=["speed-", "speed2-", "speed3-", "speed4-"])
     l = sub.add_parser("lever"); l.add_argument("--prefix", default="cmp-")
-    sub.add_parser("ablation"); sub.add_parser("ablation_harness"); sub.add_parser("groups"); sub.add_parser("r1")
+    sub.add_parser("ablation"); sub.add_parser("ablation_harness"); sub.add_parser("groups"); sub.add_parser("r1"); sub.add_parser("r2")
     a = ap.parse_args()
-    {"cpu": cmd_cpu, "speed": cmd_speed, "lever": cmd_lever, "ablation": cmd_ablation, "ablation_harness": cmd_ablation_harness, "groups": cmd_groups, "r1": cmd_r1}[a.cmd](a)
+    {"cpu": cmd_cpu, "speed": cmd_speed, "lever": cmd_lever, "ablation": cmd_ablation, "ablation_harness": cmd_ablation_harness, "groups": cmd_groups, "r1": cmd_round, "r2": cmd_round}[a.cmd](a)
