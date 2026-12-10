@@ -1,0 +1,7 @@
+group,files,lines,Y_all_line_pct,S0_line_pct,C1_line_pct
+sound chips and DSPs,37,6065,26.35,69.33,86.31
+CPU emulators,20,7515,3.49,17.54,90.99
+format loaders,24,3824,13.6,74.22,92.0
+playlist (M3U),2,401,1.5,92.02,97.01
+data readers,2,276,51.09,47.1,47.83
+"core, buffers and public API",21,2472,51.58,58.29,64.72

@@ -6,6 +6,7 @@
   python scripts/analyze.py lever [--prefix cmp-]  results/lever_nocmp.csv (fuzz vs fuzz-nocmp throughput experiment)
   python scripts/analyze.py ablation               results/ablation_summary.csv (SPEC table 3) from results/ablation.csv and known_bugs.csv
   python scripts/analyze.py ablation_harness       results/ablation_by_harness.csv: final libFuzzer edge count and execs of every ablation job
+  python scripts/analyze.py groups                 results/coverage_by_group.csv (SPEC table 4): line coverage by file group for the head stages
   python scripts/analyze.py r1                     results/r1_harness.csv (SPEC table 2, round 1 columns) from the r1 jobs and private/triage/r1
 
 Timing numbers are printed with the load average at job start: the host runs at load 30-50 on 24 cores and another user's
@@ -197,6 +198,52 @@ def cmd_ablation_harness(_):
     print(f"{len(out)} rows")
 
 
+GROUPS = [   # first match wins; paths are relative to the source root, as in results/coverage_by_file.csv
+    ("sound chips and DSPs", r"^gme/(ext/|Ym|Spc_Dsp|.*_Apu|.*_Oscs)"),
+    ("CPU emulators", r"^gme/(.*_Cpu|.*cpu_io|Snes_Spc)"),
+    ("format loaders", r"^gme/(Ay|Gbs|Gym|Hes|Kss|Nsf|Nsfe|Sap|Sp2|Spc|Vgm)_Emu"),
+    ("playlist (M3U)", r"^gme/M3u_Playlist"),
+    ("data readers", r"^gme/Data_Reader"),
+    ("core, buffers and public API", r"^gme/"),
+]
+
+
+def cmd_groups(_):
+    """Core line coverage by file group, for the stages Y_all (upstream tests and demos), S0 (seeds replayed once) and C1 (round 1), all on head."""
+    import re
+    stages = ["Y_all", "S0", "C1"]
+    st = {r["stage"]: r for r in csv.DictReader(open(os.path.join(ROOT, "results", "coverage_stages.csv"))) if r["rev"] == "head"}
+    stages = [x for x in stages if x in st]
+    files = {x: {r["file"]: r for r in csv.DictReader(open(os.path.join(ROOT, "results", "coverage_by_file.csv"))) if r["stage"] == x and r["rev"] == "head"} for x in stages}
+    out = []
+    for name, pat in GROUPS:
+        row = dict(group=name, files=0, lines=0)
+        cov = {x: 0 for x in stages}
+        seen = set()
+        for f, r in files[stages[0]].items():
+            if f.startswith("gme/ext/") and not pat.startswith("^gme/(ext/"):
+                continue
+            if f in GROUP_SEEN or not re.match(pat, f):
+                continue
+            seen.add(f); row["files"] += 1; row["lines"] += int(r["lines_total"])
+            for x in stages:
+                cov[x] += int(files[x][f]["lines_cov"])
+        GROUP_SEEN.update(seen)
+        for x in stages:
+            row[f"{x}_line_pct"] = round(100.0 * cov[x] / row["lines"], 2) if row["lines"] else ""
+        out.append(row)
+    GROUP_SEEN.clear()
+    with open(os.path.join(ROOT, "results", "coverage_by_group.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, list(out[0].keys()))
+        w.writeheader()
+        w.writerows(out)
+    for r in out:
+        print(r)
+
+
+GROUP_SEEN = set()
+
+
 def cmd_r1(_):
     import yaml
     # No per-harness counts of artifacts, crash states or slow units here: that would name the component of an unfixed bug. Class counts are
@@ -227,6 +274,6 @@ if __name__ == "__main__":
     sub.add_parser("cpu")
     s = sub.add_parser("speed"); s.add_argument("--prefixes", nargs="+", default=["speed-", "speed2-", "speed3-"])
     l = sub.add_parser("lever"); l.add_argument("--prefix", default="cmp-")
-    sub.add_parser("ablation"); sub.add_parser("ablation_harness"); sub.add_parser("r1")
+    sub.add_parser("ablation"); sub.add_parser("ablation_harness"); sub.add_parser("groups"); sub.add_parser("r1")
     a = ap.parse_args()
-    {"cpu": cmd_cpu, "speed": cmd_speed, "lever": cmd_lever, "ablation": cmd_ablation, "ablation_harness": cmd_ablation_harness, "r1": cmd_r1}[a.cmd](a)
+    {"cpu": cmd_cpu, "speed": cmd_speed, "lever": cmd_lever, "ablation": cmd_ablation, "ablation_harness": cmd_ablation_harness, "groups": cmd_groups, "r1": cmd_r1}[a.cmd](a)

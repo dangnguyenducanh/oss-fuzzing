@@ -142,3 +142,24 @@ bisect-e8e8d9545c6b,,ablation-analysis,0,2026-12-10T19:12:41,,100.6,0,0.02794,,,
 bisect-ef4b6a86b415,,ablation-analysis,0,2026-12-10T19:13:29,,105.5,0,0.02931,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
 bisect-facfbdb7045c,,ablation-analysis,0,2026-12-10T19:14:42,,113.0,0,0.03139,,,,,git bisect run over 0.6.5..0.6.6 (builds + probes)
 merge-r1,,triage,0,2026-12-10T19:23:34,,782.3,0,0.21731,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+marginal-harness,,ablation-analysis,0,2026-12-10T19:43:12,,403.9,0,0.11219,,,,,coverage replays with one harness left out (getrusage of children)
+minimize-abl,,triage,0,2026-12-10T19:44:54,,36.1,0,0.01003,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+minimize-abl,,triage,0,2026-12-10T19:45:42,,38.6,0,0.01072,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+r1-fuzz_vgm,fuzz_vgm,r1,1,2026-12-10T19:24:15,2627.88,2151.69,8.84,0.60015,24637,45.14,72,0.82,
+r1-fuzz_hes,fuzz_hes,r1,1,2026-12-10T19:24:15,2741.11,2139.15,22.11,0.60035,460267,45.14,72,0.79,core shared with other load (cpu/wall 0.79)
+r1-fuzz_spc,fuzz_spc,r1,1,2026-12-10T19:24:15,2758.42,2127.10,33.81,0.60025,2309166,45.14,72,0.78,core shared with other load (cpu/wall 0.78)
+r1-fuzz_gbs,fuzz_gbs,r1,1,2026-12-10T19:24:15,2801.40,2131.65,28.67,0.60009,830126,45.14,72,0.77,core shared with other load (cpu/wall 0.77)
+r1-fuzz_nsf,fuzz_nsf,r1,1,2026-12-10T19:24:15,3090.31,2141.94,19.11,0.60029,208636,45.14,72,0.70,core shared with other load (cpu/wall 0.70)
+r1-fuzz_nsfe,fuzz_nsfe,r1,1,2026-12-10T20:15:47,1400.29,978.47,101.63,0.30003,584208,49.72,72,0.77,core shared with other load (cpu/wall 0.77)
+r1-fuzz_kss,fuzz_kss,r1,1,2026-12-10T20:08:04,3145.73,2128.89,32.05,0.60026,803970,44.36,72,0.69,core shared with other load (cpu/wall 0.69)
+r1-fuzz_sap,fuzz_sap,r1,1,2026-12-10T20:10:15,3056.22,2139.07,21.22,0.60008,381561,43.68,72,0.71,core shared with other load (cpu/wall 0.71)
+r1-fuzz_gym,fuzz_gym,r1,1,2026-12-10T20:10:58,3030.80,2149.64,10.60,0.60007,47845,42.76,72,0.71,core shared with other load (cpu/wall 0.71)
+r1-fuzz_ay,fuzz_ay,r1,1,2026-12-10T20:09:58,3257.96,2118.55,42.04,0.60016,4749958,42.80,72,0.66,core shared with other load (cpu/wall 0.66)
+r1-fuzz_sp2,fuzz_sp2,r1,1,2026-12-10T20:39:08,1957.09,988.42,92.04,0.30013,1271506,72.63,72,0.55,core shared with other load (cpu/wall 0.55)
+r1-fuzz_m3u,fuzz_m3u,r1,1,2026-12-10T21:01:31,632.35,347.66,13.08,0.10021,1029449,83.45,72,0.57,core shared with other load (cpu/wall 0.57)
+r1-fuzz_vgz,fuzz_vgz,r1,1,2026-12-10T21:01:13,1089.56,715.37,5.11,0.20013,7437,79.64,72,0.66,core shared with other load (cpu/wall 0.66)
+r1-fuzz_open_any,fuzz_open_any,r1,1,2026-12-10T21:00:31,1569.88,1070.12,10.45,0.30016,19994,76.57,72,0.69,core shared with other load (cpu/wall 0.69)
+coverage-C1-and-baselines,,manual,0,2026-12-10T21:29:15,,18.0,0,0.00500,,,,,"baselines (head, 0.6.5), S0, S0_11fmt and C1 replays, /usr/bin/time"
+triage-r1,,triage,0,2026-12-10T21:30:58,,482.7,0,0.13408,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+known-r1,,triage,0,2026-12-10T21:31:49,,104.8,0,0.02911,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"
+minimize-r1,,triage,0,2026-12-10T21:33:22,,161.3,0,0.04481,,,,,"triage replays, measured with getrusage(RUSAGE_CHILDREN)"

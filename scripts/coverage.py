@@ -38,8 +38,8 @@ STAGE_FIELDS = ["stage", "rev", "corpus", "harnesses", "cpu_h",
                 "core_lines_cov", "core_lines_total", "core_line_pct",
                 "core_funcs_cov", "core_funcs_total", "core_func_pct",
                 "core_regions_cov", "core_regions_total", "core_region_pct",
-                "coreext_lines_cov", "coreext_lines_total", "coreext_line_pct", "files_in_denominator"]
-FILE_FIELDS = ["stage", "file", "lines_cov", "lines_total", "line_pct", "funcs_cov", "funcs_total"]
+                "coreext_lines_cov", "coreext_lines_total", "coreext_line_pct", "files_in_denominator", "excluded_inputs"]
+FILE_FIELDS = ["stage", "rev", "file", "lines_cov", "lines_total", "line_pct", "funcs_cov", "funcs_total"]
 
 
 def src_dir(rev):
@@ -113,7 +113,7 @@ def write_rows(stage, rev, corpus, harnesses, cpu_h, summ):
                core_funcs_cov=c["funcs_cov"], core_funcs_total=c["funcs_total"], core_func_pct=pct(c["funcs_cov"], c["funcs_total"]),
                core_regions_cov=c["regions_cov"], core_regions_total=c["regions_total"], core_region_pct=pct(c["regions_cov"], c["regions_total"]),
                coreext_lines_cov=ce["lines_cov"], coreext_lines_total=ce["lines_total"], coreext_line_pct=pct(ce["lines_cov"], ce["lines_total"]),
-               files_in_denominator=len(summ["files"]))
+               files_in_denominator=len(summ["files"]), excluded_inputs=summ.get("excluded_inputs", ""))
     old = [r for r in csv.DictReader(open(STAGE_CSV))] if os.path.exists(STAGE_CSV) else []
     old = [r for r in old if not (r["stage"] == stage and r["rev"] == rev)]   # re-running a stage replaces its row
     with open(STAGE_CSV, "w", newline="") as f:
@@ -121,13 +121,13 @@ def write_rows(stage, rev, corpus, harnesses, cpu_h, summ):
         w.writeheader()
         w.writerows(old + [row])
     oldf = [r for r in csv.DictReader(open(FILE_CSV))] if os.path.exists(FILE_CSV) else []
-    oldf = [r for r in oldf if r["stage"] != stage]
+    oldf = [r for r in oldf if not (r["stage"] == stage and r["rev"] == rev)]   # same stage name exists for head and 0.6.5
     with open(FILE_CSV, "w", newline="") as f:
         w = csv.DictWriter(f, FILE_FIELDS)
         w.writeheader()
         w.writerows(oldf)
         for name, v in sorted(summ["files"].items()):
-            w.writerow(dict(stage=stage, file=name, lines_cov=v["lines_cov"], lines_total=v["lines_total"],
+            w.writerow(dict(stage=stage, rev=rev, file=name, lines_cov=v["lines_cov"], lines_total=v["lines_total"],
                             line_pct=pct(v["lines_cov"], v["lines_total"]), funcs_cov=v["funcs_cov"], funcs_total=v["funcs_total"]))
     print(f"{stage}: core line {row['core_line_pct']}% ({c['lines_cov']}/{c['lines_total']}), "
           f"function {row['core_func_pct']}%, region {row['core_region_pct']}%, core+ext line {row['coreext_line_pct']}%")

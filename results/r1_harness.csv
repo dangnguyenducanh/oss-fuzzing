@@ -1,0 +1,15 @@
+harness,seeds,dict,cpu_h,execs,exec_per_cpu_s,edges_final,load1_at_start
+fuzz_ay,seeds/ay,dict/ay.dict,0.6,4749958,2198.5,1407,42.80
+fuzz_gbs,seeds/gbs,dict/gbs.dict,0.6,830126,384.3,1193,45.14
+fuzz_gym,seeds/gym,dict/gym.dict,0.6,47845,22.1,764,42.76
+fuzz_hes,seeds/hes,dict/hes.dict,0.6,460267,213.0,1041,45.14
+fuzz_kss,seeds/kss,dict/kss.dict,0.6,803970,372.0,1524,44.36
+fuzz_m3u,seeds/m3u,dict/m3u.dict,0.1,1029449,2853.7,986,83.45
+fuzz_nsf,seeds/nsf,dict/nsf.dict,0.6,208636,96.5,1446,45.14
+fuzz_nsfe,seeds/nsfe,dict/nsfe.dict,0.3,584208,540.9,1609,49.72
+fuzz_open_any,seeds/nsf/upstream_test.bin seeds/vgz/upstream_test.bin,none,0.3,19994,18.5,3706,76.57
+fuzz_sap,seeds/sap,dict/sap.dict,0.6,381561,176.6,840,43.68
+fuzz_sp2,seeds/sp2,dict/sp2.dict,0.3,1271506,1176.8,1020,72.63
+fuzz_spc,seeds/spc,dict/spc.dict,0.6,2309166,1068.6,896,45.14
+fuzz_vgm,seeds/vgm,dict/vgm.dict,0.6,24637,11.4,1000,45.14
+fuzz_vgz,seeds/vgz,dict/vgz.dict,0.2,7437,10.3,1361,79.64

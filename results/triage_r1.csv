@@ -1,0 +1,8 @@
+arm,class,counts_toward_K,artifacts,crash_states,of_which_unmodified_seed_files
+r1,no-report,no,24,1,0
+r1,oob-read,yes,6,1,0
+r1,slow-or-hang,no,4,3,0
+r1,ub-non-memory,no,17,3,0
+r1,ub-with-memory-effect,yes,1684,1,0
+r1,unbounded-allocation,no,3,1,0
+r1,unreplayed,no,184,7,0
